@@ -1,0 +1,44 @@
+{
+  "manifest_version": "0.3",
+  "name": "goldnat-client",
+  "display_name": "Goldnat Client",
+  "version": "2.2.2",
+  "description": "Connect Claude Desktop to any number of WebMCP sites (WordPress, XenForo, Drupal, Moodle and more). Add a site by asking Claude, no restart.",
+  "long_description": "Goldnat Client is a meta MCP client. It starts with six tools for managing sites (add, list, remove, start sign-in, complete sign-in, refresh). Ask Claude to add your site by its address; Claude opens the site's sign-in page, you approve, and the site's own tools appear at once. Each site only exposes what your user account on that site is allowed to do. Sites and their tokens are saved on this computer only (~/.webmcp-client/sites.json, readable by you alone).",
+  "author": {
+    "name": "chgold",
+    "url": "https://plugins.goldnat.ai"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chgold/webmcp-client.git"
+  },
+  "homepage": "https://plugins.goldnat.ai/client",
+  "documentation": "https://github.com/chgold/webmcp-client#readme",
+  "support": "https://github.com/chgold/webmcp-client/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/node_modules/goldnat-client/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/node_modules/goldnat-client/index.js"]
+    }
+  },
+  "tools": [
+    { "name": "webmcp_addSite", "description": "Add a WebMCP site by its address (manifest URL found automatically)" },
+    { "name": "webmcp_listSites", "description": "List the connected sites and their tools" },
+    { "name": "webmcp_removeSite", "description": "Remove a connected site" },
+    { "name": "webmcp_startAuth", "description": "Start the sign-in (OAuth + PKCE) to a site" },
+    { "name": "webmcp_completeAuth", "description": "Finish the sign-in with the code shown by the site" },
+    { "name": "webmcp_refreshSites", "description": "Reload the tool lists of the connected sites" }
+  ],
+  "tools_generated": true,
+  "keywords": ["webmcp", "wordpress", "xenforo", "drupal", "moodle", "forum", "cms", "goldnat"],
+  "license": "MIT",
+  "privacy_policies": ["https://plugins.goldnat.ai/privacy"],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}
