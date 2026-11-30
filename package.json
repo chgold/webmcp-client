@@ -1,6 +1,6 @@
 {
   "name": "webmcp-client",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "Meta MCP client for WebMCP-compliant servers — connect Claude Desktop to any number of WebMCP sites, no restart required",
   "keywords": [
     "mcp",
@@ -26,7 +26,8 @@
   },
   "bin": {
     "webmcp-client": "index.js",
-    "webmcp-bridge": "index.js"
+    "webmcp-bridge": "index.js",
+    "goldnat-client": "index.js"
   },
   "main": "./index.js",
   "type": "module",

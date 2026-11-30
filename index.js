@@ -3,7 +3,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, watch } from 'fs';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync, watch, chmodSync, statSync } from 'fs';
 import { createHash, randomBytes } from 'crypto';
 import { homedir } from 'os';
 import { join } from 'path';
@@ -199,10 +199,30 @@ function publishedNamesFor(siteKey) {
   return [...toolMeta.entries()].filter(([, m]) => m.siteKey === siteKey).map(([name]) => name);
 }
 
+// sites.json holds access + refresh tokens, so it must be readable only by
+// the owner: directory 0700, file 0600. Existing files from older versions
+// (created with the default umask, often world-readable) are tightened on
+// start. On Windows POSIX modes do not apply (access is governed by the
+// user-profile ACL), so this is a no-op there.
+const IS_WINDOWS = process.platform === 'win32';
+const DIR_MODE = 0o700;
+const FILE_MODE = 0o600;
+
+function tightenMode(path, mode) {
+  if (IS_WINDOWS || !existsSync(path)) return;
+  try {
+    if ((statSync(path).mode & 0o777) !== mode) chmodSync(path, mode);
+  } catch (e) {
+    log(`Warning: could not restrict permissions of ${path}: ${e.message}`);
+  }
+}
+
 function ensureConfigDir() {
   if (!existsSync(CONFIG_DIR)) {
-    mkdirSync(CONFIG_DIR, { recursive: true });
+    mkdirSync(CONFIG_DIR, { recursive: true, mode: DIR_MODE });
   }
+  tightenMode(CONFIG_DIR, DIR_MODE);
+  tightenMode(CONFIG_FILE, FILE_MODE);
 }
 
 function loadConfig() {
@@ -227,7 +247,8 @@ let lastSelfWriteAt = 0;
 function saveConfig() {
   ensureConfigDir();
   const tmp = `${CONFIG_FILE}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(sitesConfig, null, 2), 'utf-8');
+  writeFileSync(tmp, JSON.stringify(sitesConfig, null, 2), { encoding: 'utf-8', mode: FILE_MODE });
+  tightenMode(tmp, FILE_MODE);
   renameSync(tmp, CONFIG_FILE);
   lastSelfWriteAt = Date.now();
 }
@@ -1012,7 +1033,7 @@ async function main() {
   // Zod. Our schemas are raw JSON Schema proxied from remote manifests, so they would
   // all degrade to an empty schema and lose their parameters.
   server = new Server(
-    { name: 'WebMCP Meta Client', version: '2.2.0' },
+    { name: 'WebMCP Meta Client', version: '2.2.2' },
     { capabilities: { tools: { listChanged: true } } }
   );
 

@@ -1,4 +1,4 @@
-# webmcp-client v2.2
+# webmcp-client v2.2.2
 
 Meta MCP Client for WebMCP-compliant servers. Configure **once** in any MCP client, then add/remove any number of WebMCP sites dynamically. No restart required.
 
@@ -175,6 +175,11 @@ Config is stored in `~/.webmcp-client/sites.json` (new installs) or `~/.webmcp-b
   }
 }
 ```
+
+**Permissions (since 2.2.2):** `sites.json` holds access and refresh tokens, so the client creates the
+directory with mode `0700` and the file with mode `0600` (owner only). Files created by older versions are
+tightened automatically on the next start. On Windows POSIX modes do not apply — the file is protected by
+your user-profile permissions.
 
 `token_url`, `client_id` and `expires_at` are filled in automatically from the manifest and the token
 responses — you only need to supply `manifest`, `token` and `refresh_token`.

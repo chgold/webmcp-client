@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, statSync, chmodSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { startMockSite, makeTools } from './mock-site.js';
@@ -563,6 +563,35 @@ async function testTemplatedToolsEndpoint() {
   await h.close();
 }
 
+async function testCredentialFilePermissions() {
+  if (process.platform === 'win32') {
+    check('credentials file permissions (skipped on Windows)', true);
+    return;
+  }
+  const modeOf = (p) => statSync(p).mode & 0o777;
+
+  // Fresh install: directory 0700, file 0600 after a token is saved.
+  const s = await site({ name: 'perm1', tools: makeTools(1, 'perm') });
+  const fresh = mkdtempSync(join(tmpdir(), 'webmcp-t-'));
+  const h1 = await startClient({ home: fresh });
+  await h1.callTool('webmcp_addSite', { name: 'perm1', manifest_url: s.manifestUrl, token: 'Bearer secret' });
+  await h1.close();
+  const dir = join(fresh, '.webmcp-client');
+  check('new config dir is 0700', modeOf(dir) === 0o700, modeOf(dir).toString(8));
+  check('new sites.json is 0600', modeOf(join(dir, 'sites.json')) === 0o600, modeOf(join(dir, 'sites.json')).toString(8));
+
+  // Upgrade: world-readable files from an older version are tightened on start.
+  const old = sandboxHome({ sites: {} });
+  const oldDir = join(old, '.webmcp-client');
+  chmodSync(oldDir, 0o755);
+  chmodSync(join(oldDir, 'sites.json'), 0o644);
+  const h2 = await startClient({ home: old });
+  await h2.listTools();
+  check('existing config dir tightened to 0700', modeOf(oldDir) === 0o700, modeOf(oldDir).toString(8));
+  check('existing sites.json tightened to 0600', modeOf(join(oldDir, 'sites.json')) === 0o600, modeOf(join(oldDir, 'sites.json')).toString(8));
+  await h2.close();
+}
+
 async function main() {
   await testCapability();
   await testManySitesDynamic();
@@ -586,6 +615,7 @@ async function main() {
   await testOAuthRejectsBadCode();
   await testStartAuthWithoutOAuthManifest();
   await testTemplatedToolsEndpoint();
+  await testCredentialFilePermissions();
 
   const failed = results.filter((r) => !r.pass);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
