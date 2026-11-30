@@ -11,8 +11,18 @@ npm install -g goldnat-client
 ```
 
 This installs the `goldnat-client` command (plus the `webmcp-client` / `webmcp-bridge` aliases) globally.
-Upgrading from the old package: `npm uninstall -g webmcp-client && npm install -g goldnat-client` —
-your saved sites in `~/.webmcp-client/sites.json` are kept.
+### Upgrading from webmcp-client
+
+If the old `webmcp-client` package is already installed, `npm install -g goldnat-client` fails with
+`EEXIST`, because both packages install the same command names. Remove the old package first:
+
+```bash
+npm uninstall -g webmcp-client
+npm install -g goldnat-client
+```
+
+Your existing sites in `~/.webmcp-client/sites.json` are kept (they live in your home folder, which
+`npm uninstall` does not touch), and the old command names keep working as aliases.
 
 ## Claude Desktop Configuration (set once, never change)
 
