@@ -58,6 +58,16 @@ If you're behind an SSL proxy, the bridge may fail with `unable to get local iss
 }
 ```
 
+## How sites are managed
+
+- **Set up once, no site arguments.** The normal MCP config is just `"command": "goldnat-client"` (above). You don't edit it again to add or remove a site.
+- **Add a site by asking the AI in chat.** Say *"Connect to example.com"*. The AI calls `webmcp_startAuth`, which returns a sign-in link; open it in your browser, log in to the site and approve, then give the AI the code the site shows, and it calls `webmcp_completeAuth`. If you already have a token, the AI can call `webmcp_addSite` instead.
+- **Remove, refresh, list.** *"Remove site example"* → `webmcp_removeSite`. *"Refresh my sites"* → `webmcp_refreshSites` (picks up new tools). *"Which sites are connected?"* → `webmcp_listSites`.
+- **Where sites are stored.** In `~/.webmcp-client/sites.json` (older installs: `~/.webmcp-bridge/sites.json`), readable only by you — not in the MCP config. Changes apply without a restart.
+- **Tokens renew automatically** when a refresh token is stored (sign-in stores one) — see [Tokens and automatic refresh](#tokens-and-automatic-refresh).
+- **Only when you ask.** The AI calls these tools when you ask it to, and your MCP client shows every call.
+- **`--site` is optional.** It only preloads sites at start-up (one `--site` per site) and saves them to the same file — see [Pre-loading sites via CLI](#pre-loading-sites-via-cli). The [live demo](https://demo.gold-t.co.il/try/) uses it so visitors can try without signing in, with a public read-only demo token. If you remove a preloaded site in chat, also drop its `--site`, or it is added again on the next start.
+
 ## Usage
 
 ### Meta Client Mode (default)
@@ -68,7 +78,7 @@ Start with no arguments — the client manages sites via `~/.webmcp-client/sites
 node index.js
 ```
 
-Four meta-tools are always available in Claude Desktop:
+Six meta-tools are always available in your MCP client:
 
 | Tool | Description |
 |------|-------------|
