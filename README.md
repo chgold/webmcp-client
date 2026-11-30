@@ -1,16 +1,18 @@
-# webmcp-client v2.2.2
+# goldnat-client v2.2.2 (formerly webmcp-client)
 
 Meta MCP Client for WebMCP-compliant servers. Configure **once** in any MCP client, then add/remove any number of WebMCP sites dynamically. No restart required.
 
-**Legacy alias:** `webmcp-bridge` still works for backwards compatibility.
+**Renamed:** the npm package is now `goldnat-client`. The old package `webmcp-client` is deprecated. The commands `webmcp-client` and `webmcp-bridge` still work as aliases.
 
 ## Installation
 
 ```bash
-npm install -g github:chgold/webmcp-client
+npm install -g goldnat-client
 ```
 
-This installs the `webmcp-client` command globally from GitHub.
+This installs the `goldnat-client` command (plus the `webmcp-client` / `webmcp-bridge` aliases) globally.
+Upgrading from the old package: `npm uninstall -g webmcp-client && npm install -g goldnat-client` —
+your saved sites in `~/.webmcp-client/sites.json` are kept.
 
 ## Claude Desktop Configuration (set once, never change)
 
@@ -20,7 +22,7 @@ After installing globally:
 {
   "mcpServers": {
     "webmcp": {
-      "command": "webmcp-client"
+      "command": "goldnat-client"
     }
   }
 }
@@ -47,7 +49,7 @@ If you're behind an SSL proxy, the bridge may fail with `unable to get local iss
 {
   "mcpServers": {
     "webmcp": {
-      "command": "webmcp-client",
+      "command": "goldnat-client",
       "env": {
         "NODE_TLS_REJECT_UNAUTHORIZED": "0"
       }
@@ -263,7 +265,7 @@ The configuration is always the same pattern. Point to the `webmcp-client` comma
 
 ```json
 {
-  "command": "webmcp-client"
+  "command": "goldnat-client"
 }
 ```
 
@@ -276,7 +278,7 @@ Refer to your client's MCP documentation for the exact config file location.
   "mcpServers": [
     {
       "name": "webmcp",
-      "command": "webmcp-client",
+      "command": "goldnat-client",
       "env": { "NODE_TLS_REJECT_UNAUTHORIZED": "0" }
     }
   ]
