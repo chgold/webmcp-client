@@ -6,6 +6,18 @@ Meta MCP Client for WebMCP-compliant servers. Configure **once** in any MCP clie
 
 ## Installation
 
+### Claude Desktop: one-click install (no Node.js, no config file)
+
+Download **[goldnat-client.mcpb](https://github.com/chgold/webmcp-client/releases/latest/download/goldnat-client.mcpb)**
+and double-click it (or drag it into Claude Desktop → Settings → Extensions). Claude Desktop shows an
+install dialog; click **Install**. It runs with Claude Desktop's built-in Node.js, so nothing else has to
+be installed. Then ask Claude: *"add my site https://example.com"*.
+
+The bundle is built from the published npm package by [`mcpb/build.sh`](mcpb/build.sh) and validated
+with the official `@anthropic-ai/mcpb` CLI. Each release lists the file's SHA-256.
+
+### npm (Claude Code, Cursor, other MCP clients, or a manual Claude Desktop setup)
+
 ```bash
 npm install -g goldnat-client
 ```
