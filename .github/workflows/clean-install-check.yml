@@ -1,0 +1,109 @@
+name: Clean install check
+
+# Installs the published npm package on a fresh GitHub runner (nothing from
+# this repo is installed) and drives it over MCP stdio against the public,
+# read-only demo site. The demo token is published on
+# https://demo.gold-t.co.il/try/ on purpose (Subscriber, read-only site).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: goldnat-client version to install
+        default: '2.2.2'
+      manifest:
+        description: Demo manifest URL
+        default: https://demo.gold-t.co.il/try/site/api/aiconnect-manifest
+      token:
+        description: Public read-only demo token (from https://demo.gold-t.co.il/try/)
+        default: xfa_7dc8f2c5a75adf2b372172b199db8a66881894e7ea827f26947a1ba1fc12f672
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/clean-install-check.yml
+      - test/clean-install-check.mjs
+
+env:
+  PKG_VERSION: ${{ inputs.version || '2.2.2' }}
+  DEMO_MANIFEST: ${{ inputs.manifest || 'https://demo.gold-t.co.il/try/site/api/aiconnect-manifest' }}
+  DEMO_TOKEN: ${{ inputs.token || 'xfa_7dc8f2c5a75adf2b372172b199db8a66881894e7ea827f26947a1ba1fc12f672' }}
+
+jobs:
+  new-name:
+    name: goldnat-client (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: test/clean-install-check.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install from npm (clean)
+        run: |
+          set -o pipefail
+          ls -la ~/.webmcp-client ~/.webmcp-bridge 2>/dev/null && echo "unexpected: config dir already exists" || echo "no old config dir: clean"
+          npm i -g "goldnat-client@${PKG_VERSION}" 2>&1 | tee install.log
+      - name: Version and command aliases
+        run: |
+          npm ls -g --depth=0 | tee ls.txt
+          grep -q "goldnat-client@${PKG_VERSION}" ls.txt
+          for c in goldnat-client webmcp-client webmcp-bridge; do
+            command -v "$c" || { echo "::error::missing command $c"; exit 1; }
+          done
+      - name: Prepare MCP test client (outside the repo)
+        run: |
+          mkdir -p "$RUNNER_TEMP/check"
+          cp test/clean-install-check.mjs "$RUNNER_TEMP/check/"
+          cd "$RUNNER_TEMP/check"
+          npm init -y >/dev/null
+          npm i --no-audit --no-fund @modelcontextprotocol/sdk@1
+      - name: MCP check via goldnat-client
+        working-directory: ${{ runner.temp }}/check
+        run: node clean-install-check.mjs goldnat-client "$DEMO_MANIFEST" "$DEMO_TOKEN"
+      - name: MCP check via webmcp-client alias
+        working-directory: ${{ runner.temp }}/check
+        run: node clean-install-check.mjs webmcp-client "$DEMO_MANIFEST" "$DEMO_TOKEN"
+
+  old-name:
+    name: old package webmcp-client (ubuntu, Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: test/clean-install-check.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the old name from npm
+        run: |
+          set -o pipefail
+          npm i -g webmcp-client 2>&1 | tee install.log
+          npm ls -g --depth=0
+          echo "registry deprecation field for webmcp-client@latest:"
+          npm view webmcp-client deprecated || true
+          if grep -qi "deprecated" install.log; then
+            echo "::notice::npm showed a deprecation notice for webmcp-client"
+          else
+            echo "::warning::npm showed NO deprecation notice when installing webmcp-client"
+          fi
+      - name: MCP check via the old package
+        run: |
+          mkdir -p "$RUNNER_TEMP/check"
+          cp test/clean-install-check.mjs "$RUNNER_TEMP/check/"
+          cd "$RUNNER_TEMP/check"
+          npm init -y >/dev/null
+          npm i --no-audit --no-fund @modelcontextprotocol/sdk@1
+          node clean-install-check.mjs webmcp-client "$DEMO_MANIFEST" "$DEMO_TOKEN"
+      - name: Deprecation notice shown
+        run: grep -qi "deprecated" install.log || { echo "::error::no deprecation notice on npm i -g webmcp-client"; exit 1; }
