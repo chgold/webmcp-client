@@ -381,7 +381,7 @@ export class PersonalContext {
       else this.audit(tool, {}, 'approved', 1);
       return { ok: true, status: 'ok', data: out };
     } catch (e) {
-      const code = e instanceof ToolError || e instanceof FileAccessError ? e.code : 'error';
+      const code = e instanceof ToolError || e instanceof FileAccessError || (typeof e.code === 'string' && /^[a-z_]+$/.test(e.code)) ? e.code : 'error';
       this.audit(tool, args, 'refused');
       return { ok: false, status: 'error', data: { error: { code, message: e.message } } };
     }
