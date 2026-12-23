@@ -3,6 +3,24 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { startMockSite, makeTools } from './mock-site.js';
 import { startClient } from './harness.js';
+import { openSecretStore } from '../lib/secret-store.js';
+
+// The suite runs against the encrypted-file secret store (the fallback used
+// when no OS keychain exists), so it is the same on every OS and never
+// touches the real keychain. test/secret-store.test.js covers the os backend.
+process.env.GOLDNAT_SECRET_BACKEND = process.env.GOLDNAT_SECRET_BACKEND || 'file';
+
+// sites.json as the client sees it: secrets merged back from the store.
+function readConfig(home) {
+  const dir = join(home, '.webmcp-client');
+  const cfg = JSON.parse(readFileSync(join(dir, 'sites.json'), 'utf-8'));
+  const store = openSecretStore({ dir });
+  for (const [name, site] of Object.entries(cfg.sites || {})) {
+    if (!site.secret_ref || !store) continue;
+    Object.assign(site, JSON.parse(store.get(`site:${name}`) || '{}'), { _onDisk: { ...site } });
+  }
+  return cfg;
+}
 
 const results = [];
 const sites = [];
@@ -201,7 +219,7 @@ async function testFailedReAddKeepsSite() {
   await h.callTool(after[0], {});
   check('preserved site still uses the ORIGINAL good token', s.calls.at(-1)?.authorization === 'Bearer good', s.calls.at(-1)?.authorization);
 
-  const cfg = JSON.parse(readFileSync(join(h.home, '.webmcp-client', 'sites.json'), 'utf-8'));
+  const cfg = readConfig(h.home);
   check('config on disk still holds the good manifest', cfg.sites.keeper.manifest === s.manifestUrl, cfg.sites.keeper.manifest);
 
   await h.close();
@@ -388,7 +406,7 @@ async function testReactiveTokenRefresh() {
     JSON.stringify(s.refreshCalls[0]?.body)
   );
 
-  const cfg = JSON.parse(readFileSync(join(h.home, '.webmcp-client', 'sites.json'), 'utf-8'));
+  const cfg = readConfig(h.home);
   check('rotated refresh_token persisted to disk', cfg.sites.expiring.refresh_token === 'rotated-refresh-1', cfg.sites.expiring.refresh_token);
   check('rotated access token persisted to disk', cfg.sites.expiring.token === 'Bearer rotated-access-1', cfg.sites.expiring.token);
   check('expires_at recorded', typeof cfg.sites.expiring.expires_at === 'number');
@@ -508,7 +526,7 @@ async function testPkceOAuthFlow() {
   const called = await h.callTool(names[0], {});
   check('tool call works with the granted token', called.isError !== true, s.calls.at(-1)?.authorization);
 
-  const cfg = JSON.parse(readFileSync(join(h.home, '.webmcp-client', 'sites.json'), 'utf-8'));
+  const cfg = readConfig(h.home);
   check('granted tokens persisted', cfg.sites['oauth-site'].token === 'Bearer granted-access' && cfg.sites['oauth-site'].refresh_token === 'granted-refresh');
   check('token_url and client_id recorded', Boolean(cfg.sites['oauth-site'].token_url) && cfg.sites['oauth-site'].client_id === 'claude-ai');
 
@@ -616,11 +634,34 @@ async function main() {
   await testStartAuthWithoutOAuthManifest();
   await testTemplatedToolsEndpoint();
   await testCredentialFilePermissions();
+  await testTokensMovedToSecretStore();
 
   const failed = results.filter((r) => !r.pass);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   if (failed.length) console.log(`Failures:\n${failed.map((f) => `  - ${f.label}`).join('\n')}`);
   return failed.length;
+}
+
+async function testTokensMovedToSecretStore() {
+  const s = await site({ tools: makeTools(1, 'm') });
+  const home = sandboxHome({ sites: { legacy: { manifest: s.manifestUrl, token: 'Bearer legacy-access', refresh_token: 'legacy-refresh' } } });
+  const h = await startClient({ home });
+  const names = siteToolNames(await h.listTools());
+  const raw = readFileSync(join(home, '.webmcp-client', 'sites.json'), 'utf-8');
+  check('migration: sites.json no longer contains the access or refresh token', !raw.includes('legacy-access') && !raw.includes('legacy-refresh'), raw.replace(/\s+/g, ' ').slice(0, 160));
+  check('migration: sites.json records where the secret went', JSON.parse(raw).sites.legacy.secret_ref === 'file');
+  await h.callTool(names[0], {});
+  check('migration: migrated token still authorises calls', s.calls.at(-1)?.authorization === 'Bearer legacy-access', s.calls.at(-1)?.authorization);
+  await h.close();
+
+  const h2 = await startClient({ home });
+  const names2 = siteToolNames(await h2.listTools());
+  await h2.callTool(names2[0], {});
+  check('migration: token read back from the store after restart', s.calls.at(-1)?.authorization === 'Bearer legacy-access');
+  await h2.callTool('webmcp_removeSite', { name: 'legacy' });
+  const store = openSecretStore({ dir: join(home, '.webmcp-client') });
+  check('migration: removing the site deletes its stored secret', store.get('site:legacy') === null);
+  await h2.close();
 }
 
 main()

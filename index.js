@@ -9,6 +9,7 @@ import { homedir } from 'os';
 import { join } from 'path';
 import { request as httpsRequest } from 'https';
 import { request as httpRequest } from 'http';
+import { openSecretStore } from './lib/secret-store.js';
 
 const MAX_TOOL_NAME_LENGTH = 64;
 const HASH_SUFFIX_LENGTH = 8;
@@ -225,6 +226,55 @@ function ensureConfigDir() {
   tightenMode(CONFIG_FILE, FILE_MODE);
 }
 
+// Access + refresh tokens live in the OS keychain (or, without one, in an
+// encrypted file); sites.json keeps only "secret_ref". Plain tokens found in
+// sites.json (older versions, hand edits, --site) are moved on load.
+// GOLDNAT_SECRET_BACKEND=plain keeps the old behaviour.
+const SECRET_FIELDS = ['token', 'refresh_token'];
+let secretStore;
+const storedSecretSites = new Set();
+
+function getSecretStore() {
+  if (secretStore === undefined) {
+    try {
+      secretStore = openSecretStore({ dir: CONFIG_DIR, log });
+    } catch (e) {
+      log(`Warning: secret store unavailable, tokens stay in sites.json: ${e.message}`);
+      secretStore = null;
+    }
+  }
+  return secretStore;
+}
+
+function siteSecretAccount(name) {
+  return `site:${name}`;
+}
+
+function hydrateSecrets() {
+  const store = getSecretStore();
+  let plainFound = 0;
+  storedSecretSites.clear();
+  for (const [name, config] of Object.entries(sitesConfig.sites)) {
+    if (!config || typeof config !== 'object') continue;
+    if (SECRET_FIELDS.some((f) => typeof config[f] === 'string' && config[f])) plainFound++;
+    if (!config.secret_ref || !store) continue;
+    let stored = null;
+    try {
+      stored = JSON.parse(store.get(siteSecretAccount(name)) || 'null');
+    } catch (e) {
+      log(`Warning: could not read the stored token of "${name}": ${e.message}`);
+    }
+    if (stored) {
+      storedSecretSites.add(name);
+      for (const f of SECRET_FIELDS) if (!config[f] && stored[f]) config[f] = stored[f];
+    } else if (!config.token) {
+      log(`Warning: the token of "${name}" is missing from the ${config.secret_ref} store; reconnect the site.`);
+    }
+    delete config.secret_ref;
+  }
+  return plainFound;
+}
+
 function loadConfig() {
   ensureConfigDir();
   if (!existsSync(CONFIG_FILE)) {
@@ -240,14 +290,55 @@ function loadConfig() {
     log(`Warning: could not parse config file, starting empty: ${e.message}`);
     sitesConfig = { sites: {} };
   }
+  const plainFound = hydrateSecrets();
+  if (plainFound && getSecretStore()) {
+    saveConfig();
+    log(`Moved the tokens of ${plainFound} site(s) from sites.json to the ${secretStore.kind === 'os' ? 'OS keychain' : 'encrypted secret file'}.`);
+  }
 }
 
 let lastSelfWriteAt = 0;
 
+// Copy of sitesConfig as written to disk: secrets go to the store first, and
+// are dropped from the file only after the store accepted them.
+function configForDisk() {
+  const store = getSecretStore();
+  if (!store) return sitesConfig;
+  const out = { ...sitesConfig, sites: {} };
+  for (const [name, config] of Object.entries(sitesConfig.sites)) {
+    const secrets = {};
+    for (const f of SECRET_FIELDS) if (config?.[f]) secrets[f] = config[f];
+    if (!Object.keys(secrets).length) {
+      out.sites[name] = config;
+      continue;
+    }
+    try {
+      store.set(siteSecretAccount(name), JSON.stringify(secrets));
+      storedSecretSites.add(name);
+      const rest = { ...config };
+      for (const f of SECRET_FIELDS) delete rest[f];
+      out.sites[name] = { ...rest, secret_ref: store.kind };
+    } catch (e) {
+      log(`Warning: could not store the token of "${name}" securely, keeping it in sites.json: ${e.message}`);
+      out.sites[name] = config;
+    }
+  }
+  for (const name of [...storedSecretSites]) {
+    if (sitesConfig.sites[name]) continue;
+    try {
+      store.delete(siteSecretAccount(name));
+    } catch (e) {
+      log(`Warning: could not delete the stored token of "${name}": ${e.message}`);
+    }
+    storedSecretSites.delete(name);
+  }
+  return out;
+}
+
 function saveConfig() {
   ensureConfigDir();
   const tmp = `${CONFIG_FILE}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(sitesConfig, null, 2), { encoding: 'utf-8', mode: FILE_MODE });
+  writeFileSync(tmp, JSON.stringify(configForDisk(), null, 2), { encoding: 'utf-8', mode: FILE_MODE });
   tightenMode(tmp, FILE_MODE);
   renameSync(tmp, CONFIG_FILE);
   lastSelfWriteAt = Date.now();
@@ -990,6 +1081,11 @@ async function runLegacySingleSiteMode(cliArgs) {
 }
 
 async function main() {
+  if (process.argv.includes('--personal')) {
+    const { runPersonalServer } = await import('./personal/server.js');
+    await runPersonalServer();
+    return;
+  }
   const cliArgs = parseArgs();
 
   if (cliArgs.manifest) {

@@ -37,9 +37,13 @@
     "test:live": "node test/live.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0"
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "sql.js": "^1.13.0"
   },
   "engines": {
     "node": ">=18"
+  },
+  "optionalDependencies": {
+    "@napi-rs/keyring": "^1.2.0"
   }
 }
