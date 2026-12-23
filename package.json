@@ -1,7 +1,7 @@
 {
   "name": "goldnat-client",
   "version": "2.2.2",
-  "description": "Meta MCP client for WebMCP-compliant servers — connect Claude Desktop to any number of WebMCP sites, no restart required",
+  "description": "Meta MCP client for WebMCP-compliant servers \u2014 connect Claude Desktop to any number of WebMCP sites, no restart required",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -27,14 +27,16 @@
   "bin": {
     "webmcp-client": "index.js",
     "webmcp-bridge": "index.js",
-    "goldnat-client": "index.js"
+    "goldnat-client": "index.js",
+    "goldnat-personal": "personal/cli.js"
   },
   "main": "./index.js",
   "type": "module",
   "scripts": {
     "test": "node test/run.js",
     "test:replay": "node test/replay-real-manifest.js",
-    "test:live": "node test/live.js"
+    "test:live": "node test/live.js",
+    "test:personal": "node --test --test-concurrency=1 test/personal.test.js test/personal-stdio.test.js test/injection/injection.test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
