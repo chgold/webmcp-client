@@ -1,0 +1,32 @@
+name: personal-agent
+
+# Personal module (phase 0): unit tests, stdio end-to-end, the 30-case
+# prompt-injection corpus, and the real OS keychain on macOS + Windows.
+on:
+  push:
+    branches: [personal-agent-phase0]
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - name: Site client suite (tokens in the secret store)
+        if: matrix.os == 'ubuntu-latest'
+        run: npm test
+      - name: Personal module + injection corpus
+        run: npm run test:personal
+        env:
+          # The real keychain is exercised where the runner has one.
+          GOLDNAT_TEST_OS_KEYCHAIN: ${{ matrix.os != 'ubuntu-latest' && '1' || '0' }}
+          GOLDNAT_TZ: Asia/Jerusalem
