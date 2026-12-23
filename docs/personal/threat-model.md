@@ -51,8 +51,14 @@ approved folders, local memory, mail (read/search/draft), calendar
 | T-12 | **Memory poisoning** — injected "facts"/"rules" steer later sessions | memory/rule writes are writes: they need confirmation; facts carry `source_ref` and `confirmed_by_user`; rules are inserted inside a data block, never as system instructions | injection cases 21–25 |
 | T-13 | **Runaway loops** reading a whole mailbox / disk | rate limit 60 calls/min, 500 items/hour per source | rate-limit test |
 | T-14 | **Backup / sync copy of the DB** (A4) | DB file is encrypted; key not in the same folder when a keychain exists | DB encryption test |
+| T-15 | **Mail password through the model** | mailboxes are added only by the user on the CLI (`--personal add-mail`, password from stdin/env, never argv); no tool accepts a password; stored in the keychain | `test/personal-mail.test.js` |
+| T-16 | **Mail side effects while reading** | EXAMINE (read-only) + BODY.PEEK: reading never marks seen; no send/delete/move/flag tools; drafts only, after approval | mail tests (unseen count unchanged, nothing in Sent) |
 
 ## 5. Out of scope for phase 0 (documented, not solved)
+
+- If no browser can be opened, the confirmation URL is returned to the model. An agent that also has a local browser-control tool could then open and click it. Default is to open the page ourselves (key never passes through the model); phase 1 moves approval to the connector UI (G3).
+- The audit chain detects changed and removed rows, not a truncated tail; anchoring the head hash outside the DB is phase 1.
+- PDF text extraction is not in this build (metadata only).
 
 - A3 with full user rights can read the keychain entry on Linux/Windows in many setups; OS sandboxing is a phase-4 topic (signed app).
 - Malicious model provider: content shown to the model reaches its provider. Private mode is the control; local model is phase 2.

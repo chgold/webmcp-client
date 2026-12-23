@@ -354,3 +354,22 @@ npm run test:live
 ## License
 
 [MIT](LICENSE)
+
+## Personal module (preview, phase 0 — branch `personal-agent-phase0`)
+
+Opt-in local tools for your own computer, started separately so the regular
+client never gets file or mail access:
+
+```bash
+goldnat-client --personal                      # MCP server (stdio) with local_* tools
+goldnat-client --personal add-folder ~/Documents/Invoices [--private]
+goldnat-client --personal add-folder ~/Documents/Goldnat-out --output
+GOLDNAT_MAIL_PASSWORD=... goldnat-client --personal add-mail --user me@gmail.com   # Gmail: app password
+goldnat-client --personal verify               # check the action log
+```
+
+- Reads: approved folders only (text, DOCX, XLSX), mail (IMAP), `.ics` calendars, local memory and tasks.
+- Every write (output file, mail draft, `.ics` event, memory, tasks, rules, consents, delete-all) waits for **your** approval on a page on `127.0.0.1`; the AI cannot approve. Nothing is sent, deleted or paid in phase 0.
+- Content from mail/files is marked untrusted; "private" folders and mailboxes return counts only.
+- Memory lives on this computer in an encrypted SQLite file; the key is in the OS keychain. Site tokens also move from `sites.json` to the keychain.
+- Threat model: [docs/personal/threat-model.md](docs/personal/threat-model.md). Tests: `npm run test:personal` (includes a 30-case prompt-injection corpus).
