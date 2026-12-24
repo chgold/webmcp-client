@@ -136,8 +136,10 @@ test('1b aliases: the home folder and app data under another spelling cannot be 
 // Windows 8.3 short name of a path (null if the volume makes none).
 function shortName(p) {
   try {
-    const out = execFileSync('cmd.exe', ['/d', '/c', `for %I in ("${p}") do @echo %~sI`], { encoding: 'utf8' }).trim();
-    return out && out.toLowerCase() !== p.toLowerCase() ? out : null;
+    // passed to cmd as-is: Node's default quoting would mangle the inner quotes
+    const out = execFileSync('cmd.exe', ['/d', '/s', '/c', `"for %I in ("${p}") do @echo %~sI"`], { encoding: 'utf8', windowsVerbatimArguments: true }).trim();
+    // a real short form: an existing path, different from the long one, with a ~N part
+    return out && /~\d/.test(out) && out.toLowerCase() !== p.toLowerCase() && existsSync(out) ? out : null;
   } catch {
     return null;
   }
