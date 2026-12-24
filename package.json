@@ -36,13 +36,14 @@
     "test": "node test/run.js",
     "test:replay": "node test/replay-real-manifest.js",
     "test:live": "node test/live.js",
-    "test:personal": "node --test --test-concurrency=1 test/personal.test.js test/personal-mail.test.js test/personal-calendar.test.js test/personal-stdio.test.js test/injection/injection.test.js",
+    "test:personal": "node --test --test-concurrency=1 test/personal.test.js test/personal-mail.test.js test/personal-calendar.test.js test/personal-stdio.test.js test/personal-pdf.test.js test/injection/injection.test.js",
     "test:live-imap": "node --test --test-concurrency=1 test/live-imap.test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
     "imapflow": "^1.0.200",
-    "sql.js": "^1.13.0"
+    "sql.js": "^1.13.0",
+    "unpdf": "1.3.2"
   },
   "engines": {
     "node": ">=18"

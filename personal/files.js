@@ -9,6 +9,7 @@ import { realpathSync, openSync, readSync, fstatSync, closeSync, statSync, lstat
 import { join, relative, isAbsolute, basename, extname, sep, dirname, resolve as resolvePath, parse as parsePath } from 'path';
 import { homedir } from 'os';
 import { docxText, xlsxText } from './zip.js';
+import { pdfText } from './pdf.js';
 
 export const LIMITS = {
   maxFileBytes: 10 * 1024 * 1024,
@@ -18,6 +19,7 @@ export const LIMITS = {
   maxDepth: 8,
   maxOutputBytes: 1024 * 1024,
   maxReturnChars: 200000,
+  maxPdfsPerSearch: 20,
 };
 
 const IS_WINDOWS = process.platform === 'win32';
@@ -273,7 +275,7 @@ export class FileTools {
     }
   }
 
-  extract(buf, name) {
+  async extract(buf, name) {
     const kind = sniff(buf.subarray(0, 512), name);
     if (kind.type === 'executable') throw new FileAccessError('refused_type', `refused: ${kind.detail}. Programs are never read or run.`);
     if (kind.type === 'text') {
@@ -282,22 +284,26 @@ export class FileTools {
     }
     if (kind.type === 'docx') return { type: 'docx', text: docxText(buf) };
     if (kind.type === 'xlsx') return { type: 'xlsx', text: xlsxText(buf) };
-    return { type: kind.type, text: null, note: kind.type === 'pdf' ? 'PDF text extraction is not in this build yet; only metadata is returned.' : 'binary file: only metadata is returned' };
+    if (kind.type === 'pdf') {
+      const r = await pdfText(buf);
+      return { type: 'pdf', text: r.text, pages: r.total_pages, pages_read: r.pages_read, truncated: r.truncated, note: 'PDF text only: scripts, forms, links and attachments inside the PDF are never run or opened' };
+    }
+    return { type: kind.type, text: null, note: 'binary file: only metadata is returned' };
   }
 
-  read({ path, folder_id = null }) {
+  async read({ path, folder_id = null }) {
     const target = this.resolve(path, folder_id);
     FileTools.assertNotPrivate(target);
     const { buf, stat } = this.readBytes(target, LIMITS.maxFileBytes);
     const meta = { path: target.real, folder_id: target.root.id, size: stat.size, modified: stat.mtime.toISOString(), mode: target.root.mode };
-    const ex = this.extract(buf, target.real);
+    const ex = await this.extract(buf, target.real);
     let text = ex.text;
-    let truncated = false;
+    let truncated = Boolean(ex.truncated);
     if (text && text.length > LIMITS.maxReturnChars) {
       text = text.slice(0, LIMITS.maxReturnChars);
       truncated = true;
     }
-    return { ...meta, type: ex.type, content: text, truncated, note: ex.note };
+    return { ...meta, type: ex.type, ...(ex.pages ? { pages: ex.pages, pages_read: ex.pages_read } : {}), content: text, truncated, note: ex.note };
   }
 
   // Walks the approved folders without following links.
@@ -325,7 +331,7 @@ export class FileTools {
     }
   }
 
-  search({ query, folder_id = null, limit = 50 }) {
+  async search({ query, folder_id = null, limit = 50 }) {
     if (!query || String(query).trim().length < 2) throw new FileAccessError('bad_query', 'query must be at least 2 characters');
     const q = String(query).toLowerCase();
     const max = Math.min(Math.max(Number(limit) || 50, 1), LIMITS.maxFilesPerCall);
@@ -335,6 +341,7 @@ export class FileTools {
     const roots = all.filter((r) => r.mode !== 'private');
     const skip = this.privateReals();
     const matches = [];
+    let pdfs = 0;
     for (const root of roots) {
       let rootReal;
       try {
@@ -351,7 +358,8 @@ export class FileTools {
             const st = statSync(f.full);
             if (st.size > LIMITS.maxSearchFileBytes) continue;
             const { buf } = this.readBytes({ real: realpathSync(f.full), rootReal, root }, LIMITS.maxSearchFileBytes);
-            const ex = this.extract(buf, f.full);
+            if (sniff(buf.subarray(0, 8), f.full).type === 'pdf' && ++pdfs > LIMITS.maxPdfsPerSearch) continue;
+            const ex = await this.extract(buf, f.full);
             const text = ex.text || '';
             const at = text.toLowerCase().indexOf(q);
             if (at < 0) continue;
