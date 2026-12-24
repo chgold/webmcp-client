@@ -7,7 +7,10 @@
 //   goldnat-client --personal add-mail --user me@gmail.com [--host H] [--port 993] [--starttls] [--private]
 //       (--starttls: port 143 with STARTTLS required; plain IMAP is allowed only to 127.0.0.1)
 //       (password: GOLDNAT_MAIL_PASSWORD or one line on stdin; never argv)
-//   goldnat-client --personal folders | export | verify
+//   goldnat-client --personal folders | export | verify | audit-ack
+//       (audit-ack: after verify reported that the action log no longer matches
+//        the head kept in the keychain, the user acknowledges it; until then
+//        every tool call is refused)
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -41,8 +44,17 @@ function flag(argv, name) {
   return i >= 0 && i + 1 < argv.length ? argv[i + 1] : null;
 }
 
+// The password is taken out of the environment as soon as it is read, so no
+// child process (PDF reader, browser launcher) and no later code can see it.
+export function takeMailPasswordFromEnv(env = process.env) {
+  const v = env.GOLDNAT_MAIL_PASSWORD;
+  delete env.GOLDNAT_MAIL_PASSWORD;
+  return v;
+}
+
 async function readPassword() {
-  if (process.env.GOLDNAT_MAIL_PASSWORD) return process.env.GOLDNAT_MAIL_PASSWORD;
+  const fromEnv = takeMailPasswordFromEnv();
+  if (fromEnv) return fromEnv;
   if (process.stdin.isTTY) process.stderr.write('Mail password or app password, then Enter (tip: pipe it or set GOLDNAT_MAIL_PASSWORD so it is not shown): ');
   let data = '';
   for await (const chunk of process.stdin) {
@@ -95,8 +107,11 @@ async function runCli(argv) {
       const v = ctx.db.verifyAudit();
       console.log(JSON.stringify(v, null, 2));
       process.exitCode = v.ok ? 0 : 1;
+    } else if (cmd === 'audit-ack') {
+      const r = ctx.db.acknowledgeAuditBreak();
+      console.log(JSON.stringify({ ...r, verify: ctx.db.verifyAudit() }, null, 2));
     } else {
-      console.error('usage: goldnat-client --personal [add-folder <path> [--output] [--private] | add-mail --user ADDRESS [--host H] [--port N] [--starttls] [--private] | folders | export | verify]');
+      console.error('usage: goldnat-client --personal [add-folder <path> [--output] [--private] | add-mail --user ADDRESS [--host H] [--port N] [--starttls] [--private] | folders | export | verify | audit-ack]');
       process.exitCode = 2;
     }
   } finally {
@@ -176,7 +191,12 @@ export async function runPersonalServer(argv = process.argv.slice(process.argv.i
   const serve = argv[0] === '--serve';
   if (argv.length && !serve) return runCli(argv);
   const ctx = await openContext();
-  if (serve) applyDesktopSettings(ctx, settingsFromArgs(argv));
+  if (serve) {
+    const settings = settingsFromArgs(argv);
+    // the password is in the keychain now (or not used): out of the environment
+    takeMailPasswordFromEnv();
+    applyDesktopSettings(ctx, settings);
+  } else takeMailPasswordFromEnv();
   const server = new Server({ name: 'Goldnat Personal', version: VERSION }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: ctx.listTools() }));
   server.setRequestHandler(CallToolRequestSchema, async (req) => toMcpResult(await ctx.call(req.params.name, req.params.arguments || {})));

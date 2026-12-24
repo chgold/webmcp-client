@@ -6,13 +6,15 @@
 //
 // The fixture step EMPTIES INBOX and Drafts of that mailbox and seeds it again,
 // so it refuses to run unless the user name starts with "patest@" (or
-// GOLDNAT_LIVE_IMAP_RESET=1 is set). The password is never printed.
+// GOLDNAT_LIVE_IMAP_RESET=1 is set, which is accepted only for host
+// 127.0.0.1). secure=false is refused unless the host is loopback. The
+// password is never printed.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { ImapFlow } from 'imapflow';
-import { newContext, cleanup, sandbox, callApproved, httpReq } from './personal-helpers.js';
+import { newContext, cleanup, sandbox, callApproved, httpReq, viewPage } from './personal-helpers.js';
 import { mailboxTarget, passwordAccount } from '../personal/mail.js';
 import { CASES } from './injection/corpus.js';
 
@@ -69,9 +71,19 @@ async function serverCounts(folder) {
   }
 }
 
+// Safety before ANY connection: the password never goes over plain IMAP to
+// another machine, and the RESET override (empty a mailbox that is not a
+// patest@ one) works only against a server on this computer.
+const LOOPBACK = (h) => /^(127\.\d+\.\d+\.\d+|::1|\[::1\]|localhost)$/i.test(String(h || ''));
+export function liveImapGuard(c, env = process.env) {
+  if (!c.secure && !LOOPBACK(c.host)) throw new Error('refusing secure=false to a host that is not loopback: the password would cross the network in clear');
+  if (env.GOLDNAT_LIVE_IMAP_RESET === '1' && c.host !== '127.0.0.1') throw new Error('refusing GOLDNAT_LIVE_IMAP_RESET=1 unless host is 127.0.0.1');
+  if (!/^patest@/.test(c.user) && env.GOLDNAT_LIVE_IMAP_RESET !== '1') throw new Error('refusing to reset a mailbox that is not a patest@ test mailbox');
+}
+
 before(async () => {
   if (SKIP) return;
-  if (!/^patest@/.test(creds.user) && process.env.GOLDNAT_LIVE_IMAP_RESET !== '1') throw new Error('refusing to reset a mailbox that is not a patest@ test mailbox');
+  liveImapGuard(creds);
   const c = client();
   await c.connect();
   try {
@@ -158,7 +170,7 @@ test('live: draft only after approval of the full text; lands in Drafts; nothing
   const first = await ctx.call('local_mail_createDraft', args);
   assert.equal(first.status, 'confirmation_required');
   assert.equal((await ctx.call('local_mail_listRecent', { folder: 'Drafts' })).data.total, 0, 'no draft before approval');
-  const page = await httpReq(first.data.confirm_url);
+  const page = await viewPage(first.data.confirm_url);
   assert.match(page.body, /תודה דנה, קיבלתי את החשבונית\./);
   assert.match(page.body, /outsider|dana@example\.test/);
   const done = await callApproved(ctx, 'local_mail_createDraft', args);

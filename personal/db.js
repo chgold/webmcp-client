@@ -5,7 +5,7 @@
 //
 // Memory is rows, not conversation: dates, counts and carry-over are computed
 // here in code; the model only words the result.
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, chmodSync, unlinkSync, statSync, openSync, closeSync, writeSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, chmodSync, unlinkSync, statSync, openSync, closeSync, writeSync, readSync } from 'fs';
 import { join } from 'path';
 import { createRequire } from 'module';
 import { encrypt, decrypt, deriveKey, randomKey, sha256Hex, canonicalJson } from '../lib/crypto.js';
@@ -130,10 +130,20 @@ export class PersonalDb {
     this.lockDepth = 0;
   }
 
+  // Identifies one saved version of the file. File times tick coarsely (a few
+  // ms), so the random IV + tag at the start of every saved blob is part of
+  // it: a different copy put back in the same tick is still noticed.
   fileStamp() {
     try {
       const st = statSync(this.path);
-      return `${st.ino}:${st.size}:${st.mtimeMs}`;
+      const head = Buffer.alloc(28);
+      const fd = openSync(this.path, 'r');
+      try {
+        readSync(fd, head, 0, 28, 0);
+      } finally {
+        closeSync(fd);
+      }
+      return `${st.ino}:${st.size}:${st.mtimeMs}:${head.toString('hex')}`;
     } catch {
       return null;
     }
@@ -452,17 +462,62 @@ export class PersonalDb {
   }
 
   // ---- hash-chained action log (metadata only, never content) ----
+
+  // Does the end of the log on disk equal the head kept in the keychain?
+  // A mismatch means an older copy of the DB was put back (which would also
+  // bring back revoked consents), the tail was cut, or the keychain head was
+  // deleted. It is NOT healed silently: every append (and so every tool call)
+  // is refused until the user checks it and runs `goldnat-personal audit-ack`.
+  auditHeadState() {
+    const { n } = this.one('SELECT COUNT(*) AS n FROM audit');
+    const last = this.one('SELECT hash FROM audit ORDER BY id DESC LIMIT 1');
+    let stored = null;
+    try {
+      stored = JSON.parse(this.secrets.get(HEAD_ACCOUNT) || 'null');
+    } catch {
+      return { ok: false, rows: n, reason: 'the log head in the keychain cannot be read' };
+    }
+    if (!stored) return n === 0 ? { ok: true, rows: 0 } : { ok: false, rows: n, reason: 'the log head is missing from the keychain' };
+    if (n < stored.count) return { ok: false, rows: n, expected_rows: stored.count, reason: 'rows are missing at the end of the log (tail cut, or an older copy of the DB was put back)' };
+    if (n > stored.count) return { ok: false, rows: n, expected_rows: stored.count, reason: 'the log has rows the keychain head does not know' };
+    if ((last?.hash || GENESIS_HASH) !== stored.head) return { ok: false, rows: n, reason: 'the log does not match the head kept in the keychain' };
+    return { ok: true, rows: n };
+  }
+
+  assertAuditHead() {
+    const state = this.auditHeadState();
+    if (!state.ok) {
+      throw Object.assign(new Error(`the local action log does not match the copy kept in the keychain (${state.reason}). Nothing more is done until the user checks it on this computer and runs: goldnat-personal audit-ack`), { code: 'audit_chain_broken', state });
+    }
+  }
+
+  // The user's explicit acknowledgement (CLI only, never a tool): writes a
+  // visible "chain_break_acknowledged" row and re-anchors the head to it.
+  acknowledgeAuditBreak() {
+    return this.withLock(() => {
+      const state = this.auditHeadState();
+      if (state.ok) return { acknowledged: false, reason: 'the log matches the keychain head; nothing to acknowledge' };
+      const hash = this.insertAudit({ tool: 'cli_audit_ack', source: 'audit', argFields: [`reason:${state.reason.split(' ').slice(0, 6).join('_')}`, `rows:${state.rows}`, `expected:${state.expected_rows ?? '-'}`], resultCount: state.rows, decision: 'chain_break_acknowledged' });
+      return { acknowledged: true, was: state, head: hash };
+    });
+  }
+
+  insertAudit({ tool, source = null, argFields = [], resultCount = null, decision }) {
+    const last = this.one('SELECT hash FROM audit ORDER BY id DESC LIMIT 1');
+    const row = { ts: nowIso(), tool, source, arg_fields: argFields.slice().sort().join(','), result_count: resultCount, decision };
+    const prev = last?.hash || GENESIS_HASH;
+    const hash = auditRowHash(prev, row);
+    this.run('INSERT INTO audit (ts, tool, source, arg_fields, result_count, decision, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?)',
+      [row.ts, row.tool, row.source, row.arg_fields, row.result_count, row.decision, prev, hash]);
+    const { n } = this.one('SELECT COUNT(*) AS n FROM audit');
+    this.secrets.set(HEAD_ACCOUNT, JSON.stringify({ count: n, head: hash }));
+    return hash;
+  }
+
   appendAudit({ tool, source = null, argFields = [], resultCount = null, decision }) {
     return this.withLock(() => {
-      const last = this.one('SELECT hash FROM audit ORDER BY id DESC LIMIT 1');
-      const row = { ts: nowIso(), tool, source, arg_fields: argFields.slice().sort().join(','), result_count: resultCount, decision };
-      const prev = last?.hash || GENESIS_HASH;
-      const hash = auditRowHash(prev, row);
-      this.run('INSERT INTO audit (ts, tool, source, arg_fields, result_count, decision, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?)',
-        [row.ts, row.tool, row.source, row.arg_fields, row.result_count, row.decision, prev, hash]);
-      const { n } = this.one('SELECT COUNT(*) AS n FROM audit');
-      this.secrets.set(HEAD_ACCOUNT, JSON.stringify({ count: n, head: hash }));
-      return hash;
+      this.assertAuditHead();
+      return this.insertAudit({ tool, source, argFields, resultCount, decision });
     });
   }
 

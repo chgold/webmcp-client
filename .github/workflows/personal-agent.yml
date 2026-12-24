@@ -31,6 +31,47 @@ jobs:
           GOLDNAT_TEST_OS_KEYCHAIN: ${{ matrix.os != 'ubuntu-latest' && '1' || '0' }}
           GOLDNAT_TZ: Asia/Jerusalem
 
+  # Review 2, finding 1: path aliases on the file systems that have them.
+  # macOS: case variants on APFS (case-insensitive). Windows: case variants,
+  # real 8.3 short names (turned on for a fresh folder on C:) and junctions.
+  # The job fails if a bypass works, and on Windows it also fails if 8.3
+  # names could be turned on but the test did not run against them.
+  path-aliases:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Windows - turn on 8.3 short names for a test folder on C
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          fsutil behavior set disable8dot3 2
+          fsutil 8dot3name set C: 0
+          fsutil 8dot3name query C:
+          $d = 'C:\goldnat-alias'
+          New-Item -ItemType Directory -Force -Path $d | Out-Null
+          New-Item -ItemType Directory -Force -Path "$d\ProbeLongFolderName" | Out-Null
+          $short = cmd /d /c "for %I in (""$d\ProbeLongFolderName"") do @echo %~sI"
+          Write-Host "probe short name: $short"
+          "GOLDNAT_ALIAS_SANDBOX=$d" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($short -and ($short.Trim() -ne "$d\ProbeLongFolderName")) { "GOLDNAT_REQUIRE_83=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8; Write-Host '8.3 names ON: the test must use them' } else { Write-Host '8.3 names could not be turned on: junction + case tests only' }
+      - name: Alias bypass tests (must all be blocked)
+        shell: bash
+        run: node --test --test-concurrency=1 --test-reporter=tap test/personal-review2.test.js 2>&1 | tee alias.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Show that the alias tests really ran (not skipped)
+        shell: bash
+        run: |
+          if grep -E '1a aliases.*# SKIP|1a aliases.*skipped' alias.log; then echo 'case-variant test was skipped on a case-insensitive OS'; exit 1; fi
+          if [ "$RUNNER_OS" = "Windows" ] && grep -E '1c aliases.*(# SKIP|skipped)' alias.log; then echo '8.3/junction test skipped'; [ "$GOLDNAT_REQUIRE_83" = "1" ] && exit 1; fi
+          grep -E 'short names:' alias.log || true
+
   # T10: the separate Claude Desktop extension, built and smoke-tested on each OS
   package:
     needs: test

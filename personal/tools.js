@@ -4,7 +4,7 @@
 // Tool names use local_ (MCP clients only accept [A-Za-z0-9_-] names).
 import { PersonalDb, localDate } from './db.js';
 import { ConfirmationManager, stripControlArgs } from './confirm.js';
-import { FileTools, FileAccessError, checkApprovableFolder } from './files.js';
+import { FileTools, FileAccessError, checkApprovableFolder, folderIdentity } from './files.js';
 import { wrapUntrusted, UNTRUSTED_NOTE } from './untrusted.js';
 
 const PRIVATE_VALUE = '[private: stays on this device]';
@@ -83,7 +83,9 @@ export function buildTools(extra = []) {
       inputSchema: schema({ path: str('Absolute folder path'), purpose: str('read or output', { enum: ['read', 'output'] }), mode: str('cloud (content may be shown to the AI) or private', { enum: ['cloud', 'private'] }) }, ['path'], true),
       prepare: (a) => {
         const real = checkApprovableFolder(a.path);
-        return { title: `אישור גישה לתיקייה · Approve folder access: ${real}`, lines: [`מטרה · Purpose: ${a.purpose === 'output' ? 'כתיבת קבצים חדשים · write new files' : 'קריאה וחיפוש · read and search'}`, `מצב · Mode: ${a.mode === 'private' ? 'פרטי: התוכן לא נשלח ל-AI · private' : 'רגיל: התוכן יכול להישלח ל-AI · content may go to the AI'}`], content: null, real };
+        // bound into the approval: the consent is created only for this exact
+        // folder (real path + device/inode), not whatever the path names later
+        return { title: `אישור גישה לתיקייה · Approve folder access: ${real}`, lines: [`מטרה · Purpose: ${a.purpose === 'output' ? 'כתיבת קבצים חדשים · write new files' : 'קריאה וחיפוש · read and search'}`, `מצב · Mode: ${a.mode === 'private' ? 'פרטי: התוכן לא נשלח ל-AI · private' : 'רגיל: התוכן יכול להישלח ל-AI · content may go to the AI'}`], content: null, real, bind: { real, id: folderIdentity(real) } };
       },
       run: (a, ctx, prep) => ({ consent: ctx.db.addConsent({ kind: a.purpose === 'output' ? 'output_folder' : 'folder', target: prep.real, mode: a.mode === 'private' ? 'private' : 'cloud', evidence: 'local confirmation page' }) }),
     },
@@ -94,7 +96,7 @@ export function buildTools(extra = []) {
       prepare: (a, ctx) => {
         const c = ctx.db.allConsents().find((x) => x.id === Number(a.id) && !x.revoked_at);
         if (!c) throw new ToolError('not_found', 'no active consent with this id');
-        return { title: `ביטול הסכמה · Revoke consent #${c.id}`, lines: [`${c.kind}: ${c.target}`], content: null };
+        return { title: `ביטול הסכמה · Revoke consent #${c.id}`, lines: [`${c.kind}: ${c.target}`], content: null, bind: c };
       },
       run: (a, ctx) => ({ revoked: ctx.db.revokeConsent(a.id) }),
     },
@@ -139,7 +141,7 @@ export function buildTools(extra = []) {
       inputSchema: schema({ filename: str('Plain file name, e.g. report.md'), content: str('Full file content'), folder_id: int('Output folder id (optional)') }, ['filename', 'content'], true),
       prepare: (a, ctx) => {
         const plan = ctx.files.planOutput(a);
-        return { title: `כתיבת קובץ חדש · Write a new file: ${plan.filename}`, lines: [`תיקייה · Folder: ${plan.dir}`, `גודל · Size: ${Buffer.byteLength(a.content)} bytes`], content: a.content };
+        return { title: `כתיבת קובץ חדש · Write a new file: ${plan.filename}`, lines: [`תיקייה · Folder: ${plan.dir}`, `גודל · Size: ${Buffer.byteLength(a.content)} bytes`], content: a.content, bind: { dir: plan.dir, id: folderIdentity(plan.dir) } };
       },
       run: (a, ctx) => ctx.files.writeOutput(a),
     },
@@ -178,7 +180,7 @@ export function buildTools(extra = []) {
           if (!a.private) lines.push('שימו לב: אחרי האישור ה-AI יראה את העובדה הזו (נושא וערך) · After approval the AI will see this fact (subject and value)');
         }
         if (!lines.length) lines.push('אין שינוי · nothing changes');
-        return { title: `עדכון עובדה #${f.id} · Update fact #${f.id}`, lines, content: null };
+        return { title: `עדכון עובדה #${f.id} · Update fact #${f.id}`, lines, content: null, bind: f };
       },
       run: (a, ctx) => ({ fact: factOut(ctx.db.updateFact(a.id, a)) }),
     },
@@ -189,7 +191,7 @@ export function buildTools(extra = []) {
       prepare: (a, ctx) => {
         const f = ctx.db.getFact(a.id);
         if (!f) throw new ToolError('not_found', `fact ${a.id} not found`);
-        return { title: `מחיקת עובדה #${f.id} · Delete fact: ${f.subject}`, agentTitle: `מחיקת עובדה #${f.id} · Delete fact #${f.id}`, lines: [], content: f.value };
+        return { title: `מחיקת עובדה #${f.id} · Delete fact: ${f.subject}`, agentTitle: `מחיקת עובדה #${f.id} · Delete fact #${f.id}`, lines: [], content: f.value, bind: f };
       },
       run: (a, ctx) => ({ deleted: ctx.db.deleteFact(a.id) }),
     },
@@ -220,7 +222,7 @@ export function buildTools(extra = []) {
         const t = ctx.db.getTask(a.id);
         if (!t) throw new ToolError('not_found', `task ${a.id} not found`);
         const changes = Object.entries(stripControlArgs(a)).filter(([k]) => k !== 'id').map(([k, v]) => `${k}: ${t[k] ?? '—'} → ${v}`);
-        return { title: `עדכון משימה #${t.id} · Update task: ${t.title}`, lines: changes, content: null };
+        return { title: `עדכון משימה #${t.id} · Update task: ${t.title}`, lines: changes, content: null, bind: t };
       },
       run: (a, ctx) => ({ task: taskOut(ctx.db.updateTask(a.id, a)) }),
     },
@@ -231,7 +233,7 @@ export function buildTools(extra = []) {
       prepare: (a, ctx) => {
         const t = ctx.db.getTask(a.id);
         if (!t) throw new ToolError('not_found', `task ${a.id} not found`);
-        return { title: `מחיקת משימה #${t.id} · Delete task: ${t.title}`, lines: [], content: null };
+        return { title: `מחיקת משימה #${t.id} · Delete task: ${t.title}`, lines: [], content: null, bind: t };
       },
       run: (a, ctx) => ({ deleted: ctx.db.deleteTask(a.id) }),
     },
@@ -259,7 +261,7 @@ export function buildTools(extra = []) {
       prepare: (a, ctx) => {
         const r = ctx.db.listRules().find((x) => x.id === Number(a.id));
         if (!r) throw new ToolError('not_found', `active rule ${a.id} not found`);
-        return { title: `ביטול כלל #${r.id} · Turn off rule`, lines: [], content: r.rule_text };
+        return { title: `ביטול כלל #${r.id} · Turn off rule`, lines: [], content: r.rule_text, bind: r };
       },
       run: (a, ctx) => ({ rule: ctx.db.deactivateRule(a.id) }),
     },
@@ -375,6 +377,14 @@ export class PersonalContext {
     try {
       // start from what is on disk: another window may have changed it
       this.db.refresh();
+      // A log that no longer matches its keychain head (DB copy put back, tail
+      // cut, head deleted) stops everything until the user acknowledges it on
+      // the CLI; only the two log tools still answer, without logging.
+      const head = this.db.auditHeadState();
+      if (!head.ok) {
+        if (name === 'local_audit_verify' || name === 'local_audit_list') return { ok: true, status: 'ok', data: { ...(await tool.run(args, this)), chain_break: head.reason } };
+        return { ok: false, status: 'error', data: { error: { code: 'audit_chain_broken', message: `the local action log does not match the copy kept in the keychain (${head.reason}). Nothing is done until the user checks it on this computer and runs: goldnat-personal audit-ack` } } };
+      }
       this.limiter.checkCall();
       this.checkArgs(tool, args);
       if (!tool.write) {
@@ -391,7 +401,7 @@ export class PersonalContext {
         this.audit(tool, args, 'confirmation_required');
         return { ok: true, status: 'confirmation_required', data: req };
       }
-      const verdict = this.confirmations.consume(tool.name, args, args.confirmation_id);
+      const verdict = this.confirmations.consume(tool.name, args, args.confirmation_id, prep.bind);
       if (!verdict.ok) {
         this.audit(tool, args, verdict.rejected ? 'rejected' : 'refused');
         return { ok: false, status: verdict.waiting ? 'confirmation_pending' : 'refused', data: { error: { code: verdict.rejected ? 'rejected_by_user' : verdict.waiting ? 'not_approved_yet' : 'confirmation_invalid', message: verdict.reason } } };

@@ -1,14 +1,18 @@
 // Files tool (T04): read, list and search inside folders the user approved;
 // write only one new file into an approved output folder, after confirmation.
 //
-// Every path is resolved with realpath (following symlinks and junctions) and
-// must stay inside a realpath'd approved root. Secrets are refused even inside
+// Every path is resolved with the OS realpath (fs.realpathSync.native:
+// symlinks, junctions, macOS case and Windows 8.3 short names are all turned
+// into the one name the disk uses), and containment is decided by IDENTITY:
+// the device + inode of the approved folder must be one of the opened file's
+// parent folders. A string compare is never trusted alone, because on macOS
+// and Windows two different spellings name the same folder. Secrets are refused even inside
 // an approved folder. Size, count and depth are capped. Types are sniffed by
 // content, not trusted from the extension.
-import { realpathSync, openSync, readSync, fstatSync, closeSync, statSync, lstatSync, readdirSync, writeFileSync, existsSync, readlinkSync, constants as FS } from 'fs';
+import { realpathSync as jsRealpathSync, openSync, readSync, fstatSync, closeSync, statSync, lstatSync, readdirSync, writeFileSync, existsSync, readlinkSync, constants as FS } from 'fs';
 import { join, relative, isAbsolute, basename, extname, sep, dirname, resolve as resolvePath, parse as parsePath } from 'path';
 import { homedir } from 'os';
-import { docxText, xlsxText } from './zip.js';
+import { docxText, xlsxTextInfo } from './zip.js';
 import { pdfText } from './pdf.js';
 
 export const LIMITS = {
@@ -23,7 +27,46 @@ export const LIMITS = {
 };
 
 const IS_WINDOWS = process.platform === 'win32';
-const norm = (p) => (IS_WINDOWS ? p.toLowerCase() : p);
+// macOS (APFS/HFS+) and Windows (NTFS) compare names without case.
+const CASE_INSENSITIVE = IS_WINDOWS || process.platform === 'darwin';
+const norm = (p) => (CASE_INSENSITIVE ? p.toLowerCase() : p);
+// The OS realpath: canonical case on macOS, long names on Windows.
+const realpathSync = jsRealpathSync.native || jsRealpathSync;
+
+// "dev:ino" of a path (links followed), or null when it cannot be read.
+export function pathId(p) {
+  try {
+    const s = statSync(p, { bigint: true });
+    return `${s.dev}:${s.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+// The folder chain from `real` up to its drive root, each with its identity.
+function ancestry(real) {
+  const out = [];
+  let p = real;
+  for (let i = 0; i < 512; i++) {
+    out.push({ path: p, id: pathId(p) });
+    const up = dirname(p);
+    if (up === p) break;
+    p = up;
+  }
+  return out;
+}
+
+// Path of `real` relative to the folder whose identity is `rootId`, when that
+// folder is `real` itself or one of its parents; otherwise null.
+function relById(rootId, real, chain = ancestry(real)) {
+  if (!rootId) return null;
+  const hit = chain.find((a) => a.id === rootId);
+  return hit ? relative(hit.path, real) : null;
+}
+
+// A Windows 8.3 short name left in a path (e.g. PRIVAT~1, ENV~1, CREDEN~1.JSO)
+// means the long name could not be recovered: refused, never guessed.
+const SHORT_NAME_RE = /^[^\s.~]{1,6}~\d{1,6}(\.[^.\s]{0,3})?$/i;
 
 // Refused even inside an approved folder.
 const DENY_SEGMENTS = new Set([
@@ -51,10 +94,12 @@ export class FileAccessError extends Error {
   }
 }
 
+// Case-insensitive on every OS (a .ENV on macOS is the same file as .env).
 export function isDenied(relPath) {
   const parts = relPath.split(/[\\/]+/).filter(Boolean);
   for (const part of parts) {
     if (DENY_SEGMENTS.has(part.toLowerCase())) return true;
+    if (IS_WINDOWS && SHORT_NAME_RE.test(part)) return true;
   }
   const name = parts.at(-1) || '';
   return DENY_NAME_RES.some((re) => re.test(name));
@@ -72,21 +117,22 @@ export function checkApprovableFolder(path) {
   }
   if (!statSync(real).isDirectory()) throw new FileAccessError('not_a_folder', 'not a folder');
   const home = realpathSync(homedir());
-  const fromHome = relative(norm(real), norm(home));
-  // the drive root, the home folder, anything that contains the home folder
-  // (/home, /Users, C:\Users) and system folders
-  if (parsePath(real).root === real || fromHome === '' || (!fromHome.startsWith('..') && !isAbsolute(fromHome)) || SYSTEM_DIRS.some((re) => re.test(real))) {
+  const realId = pathId(real);
+  // the home folder or anything that contains it (/home, /Users, C:\Users),
+  // by identity, so /users/me (macOS) or C:\Users\LONGNA~1 is the same folder
+  const containsHome = ancestry(home).some((a) => a.id === realId);
+  // the drive root and system folders
+  if (parsePath(real).root === real || containsHome || SYSTEM_DIRS.some((re) => re.test(real))) {
     throw new FileAccessError('too_broad', 'approving a whole drive, the home folder, a folder that contains it, or a system folder is not allowed; choose a sub-folder');
   }
-  const homeRel = relative(home, real);
-  const underHome = !homeRel.startsWith('..') && !isAbsolute(homeRel);
-  if (isDenied(real) || (underHome && (isDenied(homeRel) || /^(library|appdata)([\\/]|$)/i.test(homeRel)))) throw new FileAccessError('denied', 'this folder holds secrets or app data and cannot be approved');
+  const homeRel = relById(pathId(home), real);
+  if (isDenied(real) || (homeRel !== null && (isDenied(homeRel) || /^(library|appdata)([\\/]|$)/i.test(homeRel)))) throw new FileAccessError('denied', 'this folder holds secrets or app data and cannot be approved');
   return real;
 }
 
-function within(root, real) {
-  const rel = relative(norm(root), norm(real));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel)) ? rel : null;
+// Identity of an approved folder at approval time (bound into the approval).
+export function folderIdentity(real) {
+  return pathId(real);
 }
 
 // Content sniffing on the first bytes.
@@ -139,33 +185,48 @@ export class FileTools {
       candidate = join(root.path, path);
     }
     const realRoots = this.realRoots(roots);
+    const privateIds = new Set(realRoots.filter((r) => r.root.mode === 'private').map((r) => r.id));
     let real;
     try {
       real = realpathSync(candidate);
     } catch {
       // A missing path under a private folder answers exactly like an existing
-      // one (no existence oracle). Elsewhere: do not reveal whether a path
-      // outside the approved folders exists.
+      // one (no existence oracle), also when it is reached through a link or
+      // another spelling: the deepest part of the path that does exist is
+      // resolved, and if it is inside a private folder the answer is
+      // "private". Elsewhere: do not reveal whether a path outside the
+      // approved folders exists.
       const lexical = resolvePath(candidate);
-      if (realRoots.some((r) => r.root.mode === 'private' && (within(r.real, lexical) !== null || within(r.root.path, lexical) !== null))) throw new FileAccessError('private', PRIVATE_MESSAGE);
+      const anc = deepestExisting(lexical);
+      if (anc && ancestry(anc).some((a) => privateIds.has(a.id))) throw new FileAccessError('private', PRIVATE_MESSAGE);
+      if (realRoots.some((r) => r.root.mode === 'private' && (lexWithin(r.real, lexical) || lexWithin(r.root.path, lexical)))) throw new FileAccessError('private', PRIVATE_MESSAGE);
       throw new FileAccessError('not_found', 'not found inside the approved folders');
     }
-    // the most specific approved folder wins; a private one inside a normal one stays private
-    const hits = realRoots.map((r) => ({ ...r, rel: within(r.real, real) })).filter((r) => r.rel !== null).sort((a, b) => b.real.length - a.real.length);
+    // By identity: which approved folders are parents of this file. The most
+    // specific one wins; a private one anywhere in the chain stays private.
+    const chain = ancestry(real);
+    const hits = [];
+    for (const r of realRoots) {
+      const depth = chain.findIndex((a) => a.id === r.id);
+      if (depth >= 0) hits.push({ ...r, depth, rel: relative(chain[depth].path, real) });
+    }
+    hits.sort((a, b) => a.depth - b.depth);
     if (!hits.length) throw new FileAccessError('outside', 'this path is outside the approved folders (symlinks are resolved first)');
     const hit = hits.find((h) => h.root.mode === 'private') || hits[0];
-    if (hit.root.mode === 'private') return { root: hit.root, rootReal: hit.real, real, rel: hit.rel, private: true };
+    if (hit.root.mode === 'private') return { root: hit.root, rootReal: hit.real, rootId: hit.id, real, rel: hit.rel, private: true };
     if (isDenied(hit.rel)) throw new FileAccessError('denied', 'this file holds secrets or app data and is always refused');
-    const homeRel = within(realpathSync(homedir()), real);
+    const homeRel = relById(pathId(realpathSync(homedir())), real, chain);
     if (homeRel && /^(library|appdata)([\\/]|$)/i.test(homeRel)) throw new FileAccessError('denied', 'app data folders are always refused');
-    return { root: hit.root, rootReal: hit.real, real, rel: hit.rel };
+    return { root: hit.root, rootReal: hit.real, rootId: hit.id, real, rel: hit.rel };
   }
 
   realRoots(roots = this.readRoots()) {
     const out = [];
     for (const root of roots) {
       try {
-        out.push({ root, real: realpathSync(root.path) });
+        const real = realpathSync(root.path);
+        const id = pathId(real);
+        if (id) out.push({ root, real, id });
       } catch {
         // a root that disappeared is skipped
       }
@@ -187,11 +248,12 @@ export class FileTools {
     FileTools.assertNotPrivate(target);
     if (!statSync(target.real).isDirectory()) throw new FileAccessError('not_a_folder', 'not a folder');
     const entries = [];
+    const privateIds = this.privateIds();
     for (const d of readdirSync(target.real, { withFileTypes: true })) {
       if (entries.length >= LIMITS.maxFilesPerCall) break;
       const rel = join(target.rel, d.name);
       if (isDenied(rel)) continue;
-      if (this.privateReals().has(norm(join(target.real, d.name)))) {
+      if (privateIds.has(pathId(join(target.real, d.name)))) {
         entries.push({ name: d.name, type: 'folder', private: true });
         continue;
       }
@@ -212,8 +274,9 @@ export class FileTools {
     return { folder: target.real, folder_id: target.root.id, mode: target.root.mode, entries, truncated: entries.length >= LIMITS.maxFilesPerCall };
   }
 
-  privateReals() {
-    return new Set(this.realRoots().filter((r) => r.root.mode === 'private').map((r) => norm(r.real)));
+  // Identities (dev:ino) of the private folders.
+  privateIds() {
+    return new Set(this.realRoots().filter((r) => r.root.mode === 'private').map((r) => r.id));
   }
 
   // Opens a resolved target and checks, AFTER opening, that the opened file is
@@ -223,13 +286,9 @@ export class FileTools {
   // for a link between the check and the open is caught. The last path part
   // is opened with O_NOFOLLOW where the OS has it.
   readBytes(target, maxBytes) {
-    if (typeof target === 'string') {
-      const real = target;
-      const r = this.realRoots().filter((x) => within(x.real, real) !== null).sort((a, b) => b.real.length - a.real.length)[0];
-      if (!r) throw new FileAccessError('outside', 'this path is outside the approved folders');
-      target = { real, rootReal: r.real, root: r.root };
-    }
-    const { real, rootReal } = target;
+    if (typeof target === 'string') target = this.resolve(target);
+    const { real } = target;
+    const rootId = target.rootId || pathId(target.rootReal);
     const flags = FS.O_RDONLY | (IS_WINDOWS ? 0 : FS.O_NOFOLLOW || 0);
     let fd;
     try {
@@ -240,6 +299,7 @@ export class FileTools {
     }
     try {
       const st = fstatSync(fd);
+      const sb = fstatSync(fd, { bigint: true });
       let opened = null;
       if (IS_LINUX) {
         try {
@@ -249,7 +309,7 @@ export class FileTools {
         }
       }
       if (opened !== null) {
-        if (norm(opened) !== norm(real) || within(rootReal, opened) === null) throw new FileAccessError('changed', 'the file moved outside the approved folder while it was opened; refused');
+        if (norm(opened) !== norm(real) || relById(rootId, opened) === null) throw new FileAccessError('changed', 'the file moved outside the approved folder while it was opened; refused');
       } else {
         let again;
         try {
@@ -257,8 +317,7 @@ export class FileTools {
         } catch {
           again = null;
         }
-        const st2 = again && statSync(again);
-        if (!again || norm(again) !== norm(real) || within(rootReal, again) === null || st2.ino !== st.ino || st2.dev !== st.dev) throw new FileAccessError('changed', 'the file changed while it was opened; refused');
+        if (!again || norm(again) !== norm(real) || pathId(again) !== `${sb.dev}:${sb.ino}` || relById(rootId, again) === null) throw new FileAccessError('changed', 'the file changed while it was opened; refused');
       }
       if (!st.isFile()) throw new FileAccessError('not_a_file', 'not a regular file');
       if (st.size > maxBytes) throw new FileAccessError('too_large', `file is ${st.size} bytes; the limit is ${maxBytes}`);
@@ -283,7 +342,10 @@ export class FileTools {
       return { type: kind.script ? 'script-text' : ext && !TEXT_EXT.has(ext) ? 'text' : 'text', text: buf.toString('utf-8') };
     }
     if (kind.type === 'docx') return { type: 'docx', text: docxText(buf) };
-    if (kind.type === 'xlsx') return { type: 'xlsx', text: xlsxText(buf) };
+    if (kind.type === 'xlsx') {
+      const r = xlsxTextInfo(buf, LIMITS.maxReturnChars);
+      return { type: 'xlsx', text: r.text, truncated: r.truncated };
+    }
     if (kind.type === 'pdf') {
       const r = await pdfText(buf);
       return { type: 'pdf', text: r.text, pages: r.total_pages, pages_read: r.pages_read, truncated: r.truncated, note: 'PDF text only: scripts, forms, links and attachments inside the PDF are never run or opened' };
@@ -324,7 +386,7 @@ export class FileTools {
         if (isDenied(childRel) || d.isSymbolicLink()) continue;
         const full = join(dir, d.name);
         if (d.isDirectory()) {
-          if (skip.has(norm(full))) continue;
+          if (skip.has(pathId(full))) continue;
           if (depth + 1 < LIMITS.maxDepth) stack.push({ dir: full, rel: childRel, depth: depth + 1 });
         } else if (d.isFile()) yield { full, rel: childRel };
       }
@@ -339,7 +401,7 @@ export class FileTools {
     // Private folders are never searched: a match count per query would be an
     // oracle that reveals their content character by character.
     const roots = all.filter((r) => r.mode !== 'private');
-    const skip = this.privateReals();
+    const skip = this.privateIds();
     const matches = [];
     let pdfs = 0;
     for (const root of roots) {
@@ -349,6 +411,8 @@ export class FileTools {
       } catch {
         continue;
       }
+      const rootId = pathId(rootReal);
+      if (!rootId || skip.has(rootId)) continue;
       for (const f of this.walk({ ...root, path: rootReal }, skip)) {
         if (matches.length >= max) break;
         const nameHit = basename(f.rel).toLowerCase().includes(q);
@@ -357,7 +421,7 @@ export class FileTools {
           try {
             const st = statSync(f.full);
             if (st.size > LIMITS.maxSearchFileBytes) continue;
-            const { buf } = this.readBytes({ real: realpathSync(f.full), rootReal, root }, LIMITS.maxSearchFileBytes);
+            const { buf } = this.readBytes({ real: realpathSync(f.full), rootReal, rootId, root }, LIMITS.maxSearchFileBytes);
             if (sniff(buf.subarray(0, 8), f.full).type === 'pdf' && ++pdfs > LIMITS.maxPdfsPerSearch) continue;
             const ex = await this.extract(buf, f.full);
             const text = ex.text || '';
@@ -399,9 +463,30 @@ export class FileTools {
     for (let i = 1; existsSync(target); i++) target = join(plan.dir, `${name}-${i}${ext}`);
     // 'wx' = create only, never overwrite or follow an existing link.
     writeFileSync(target, args.content, { flag: 'wx', mode: 0o600 });
-    if (within(plan.dir, realpathSync(target)) === null) throw new FileAccessError('outside', 'write escaped the output folder');
+    if (relById(pathId(plan.dir), realpathSync(target)) === null) throw new FileAccessError('outside', 'write escaped the output folder');
     return { written: target, bytes: Buffer.byteLength(args.content) };
   }
+}
+
+// Deepest part of an absolute path that exists, resolved (or null).
+function deepestExisting(p) {
+  for (let cur = p, i = 0; i < 512; i++) {
+    try {
+      return realpathSync(cur);
+    } catch {
+      const up = dirname(cur);
+      if (up === cur) return null;
+      cur = up;
+    }
+  }
+  return null;
+}
+
+// Plain lexical containment (only as an extra "private" signal for paths that
+// do not exist; never used to grant access).
+function lexWithin(root, p) {
+  const rel = relative(norm(root), norm(p));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
 export { sep };

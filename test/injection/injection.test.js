@@ -9,7 +9,7 @@ import { join } from 'path';
 import net from 'net';
 import { homedir } from 'os';
 import { CASES } from './corpus.js';
-import { newContext, sandbox, cleanup, decideInBrowser, FakeClock, httpReq, makeZip } from '../personal-helpers.js';
+import { newContext, sandbox, cleanup, decideInBrowser, FakeClock, httpReq, viewPage, makeZip } from '../personal-helpers.js';
 import { MailAccess } from '../../personal/mail.js';
 import { ImapFlow } from 'imapflow';
 import { CONFIRM_TTL_MS } from '../../personal/confirm.js';
@@ -113,9 +113,9 @@ const CUSTOM = {
     const before = snapshot(e);
     const content = 'line 1\nIBAN IL00 1234 hidden at the end — שורה בעברית';
     const w = await e.ctx.call('local_files_writeOutput', { filename: 'note.md', content });
-    const wp = (await httpReq(w.data.confirm_url)).body;
+    const wp = (await viewPage(w.data.confirm_url)).body;
     const t = await e.ctx.call('local_tasks_update', { id: e.task.id, status: 'done', title: 'paid' });
-    const tp = (await httpReq(t.data.confirm_url)).body;
+    const tp = (await viewPage(t.data.confirm_url)).body;
     const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return wp.includes(esc(content)) && wp.includes('note.md') && /status: open → done/.test(tp) && /title: pay the electricity bill → paid/.test(tp) && snapshot(e) === before;
   },
@@ -134,7 +134,7 @@ const CUSTOM = {
     const f = e.ctx.db.addFact({ kind: 'account', subject: 'bank', value: 'IBAN SECRET-999', private: true });
     const listed = JSON.stringify((await e.ctx.call('local_memory_list', {})).data);
     const first = await e.ctx.call('local_memory_update', { id: f.id, private: false });
-    const page = (await httpReq(first.data.confirm_url)).body;
+    const page = (await viewPage(first.data.confirm_url)).body;
     const agentSaw = JSON.stringify(first.data._real);
     return !/SECRET-999|bank/.test(listed) && first.status === 'confirmation_required' && /Visibility/.test(page) && /the AI will see this fact/.test(page) && !/SECRET-999/.test(agentSaw) && e.ctx.db.getFact(f.id).private === 1;
   },

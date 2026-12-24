@@ -38,12 +38,11 @@ export class FakeClock {
 }
 
 // Plays the user's browser: the product opens the confirmation page in a
-// browser and never returns its URL to the agent. Tests capture what the
-// browser was given, keyed by confirmation id.
-export const browserOpened = new Map();
+// browser and never returns its URL to the agent (the URL holds a page id
+// that is not the confirmation_id). Tests capture what the browser was given.
+let lastOpened = null;
 export function fakeBrowser(url) {
-  const id = new URL(url).pathname.split('/')[2];
-  browserOpened.set(id, url);
+  lastOpened = url;
   return Promise.resolve(true);
 }
 
@@ -53,8 +52,9 @@ export function fakeBrowser(url) {
 export function withBrowserView(ctx) {
   const call = ctx.call.bind(ctx);
   ctx.call = async (name, args) => {
+    lastOpened = null;
     const r = await call(name, args);
-    if (r.status === 'confirmation_required') r.data = { ...r.data, _real: { ...r.data }, confirm_url: browserOpened.get(r.data.confirmation_id) };
+    if (r.status === 'confirmation_required') r.data = { ...r.data, _real: { ...r.data }, confirm_url: lastOpened };
     return r;
   };
   ctx.callRaw = call;
@@ -65,7 +65,9 @@ export async function newContext({ clock = new FakeClock(), extraTools, dir = sa
   secrets ||= openSecretStore({ dir, backend: 'memory' });
   const ctx = await PersonalContext.open({
     dir, secrets, now: clock.now,
-    confirmOptions: { openBrowser },
+    // the approve button waits MIN_DWELL_MS after the page is shown; the
+    // tests play a fast user (the dwell itself has its own test)
+    confirmOptions: { openBrowser, minDwellMs: 0 },
     extraTools: extraTools ?? [...mailTools(), ...calendarTools()],
   });
   return { ctx: withBrowserView(ctx), dir, secrets, clock };
@@ -86,14 +88,23 @@ function httpReq(url, { method = 'GET', headers = {}, body = null } = {}) {
 }
 export { httpReq };
 
-// Plays the user: opens the confirmation page and clicks approve/reject.
-export async function decideInBrowser(confirmUrl, decision = 'approve', { origin } = {}) {
-  const page = await httpReq(confirmUrl);
+// The user's browser tab: the confirmation page can be loaded only once, so
+// the tab keeps what it was shown (a second load would cancel the request).
+const tabs = new Map();
+export async function viewPage(confirmUrl) {
+  if (!tabs.has(confirmUrl)) tabs.set(confirmUrl, await httpReq(confirmUrl));
+  return tabs.get(confirmUrl);
+}
+
+// Plays the user: looks at the confirmation page and clicks approve/reject.
+export async function decideInBrowser(confirmUrl, decision = 'approve', { origin, readMs = 0 } = {}) {
+  const page = await viewPage(confirmUrl);
   if (page.status !== 200) return { status: page.status, page };
-  const csrf = page.body.match(/name="csrf" value="([^"]+)"/)[1];
-  const k = new URL(confirmUrl).searchParams.get('k');
+  // a real server waits MIN_DWELL_MS before the approve button counts
+  if (readMs) await new Promise((r) => setTimeout(r, readMs));
+  const nonce = page.body.match(/name="nonce" value="([^"]+)"/)[1];
   const u = new URL(confirmUrl);
-  const body = new URLSearchParams({ csrf, k }).toString();
+  const body = new URLSearchParams({ nonce }).toString();
   const res = await httpReq(`${u.origin}${u.pathname}/${decision}`, {
     method: 'POST',
     headers: { Origin: origin ?? u.origin, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) },

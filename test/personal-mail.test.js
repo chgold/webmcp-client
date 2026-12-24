@@ -143,3 +143,17 @@ test('MIME reader: quoted-printable windows-1255 Hebrew', () => {
   const r = readMime('Content-Type: text/plain; charset=windows-1255\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n=F9=EC=E5=ED\r\n');
   assert.equal(r.text.trim(), 'שלום');
 });
+
+test('private mailbox: a folder name gets one answer whether it exists or not (no existence oracle)', async () => {
+  const { ctx } = await mailCtx({ mode: 'private' });
+  const sent = await ctx.call('local_mail_listRecent', { folder: 'Sent' });
+  const missing = await ctx.call('local_mail_listRecent', { folder: 'No-Such-Folder-xyz' });
+  assert.equal(sent.status, 'error');
+  assert.deepEqual(sent.data, missing.data, 'existing and missing folder answer identically');
+  assert.equal(sent.data.error.code, 'private');
+  assert.ok(!/mail server|No-Such-Folder|NONEXISTENT|TRYCREATE|Unknown Mailbox/i.test(JSON.stringify(missing)), 'no server text or folder name echoed');
+  const inbox = await ctx.call('local_mail_listRecent', {});
+  assert.equal(inbox.status, 'ok');
+  assert.equal(inbox.data.total, TOTAL);
+  assert.deepEqual(inbox.data.messages, []);
+});

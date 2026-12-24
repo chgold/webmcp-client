@@ -34,7 +34,8 @@ export function isLoopback(host) {
   return /^(127\.\d+\.\d+\.\d+|::1|\[::1\]|localhost)$/i.test(String(host || ''));
 }
 
-const PRIVATE_NOTE = 'private mailbox: only the folder totals leave this device; no per-search counts, senders, subjects or bodies';
+const PRIVATE_NOTE = 'private mailbox: only the INBOX totals leave this device; no per-search counts, senders, subjects or bodies';
+const PRIVATE_FOLDER_NOTE = 'private mailbox: only the INBOX totals are available; nothing about other folders (names, whether they exist, counts) leaves this device';
 
 // ---------- minimal MIME reading (text only; attachments listed, never opened) ----------
 function qpBytes(s) {
@@ -191,12 +192,12 @@ export class MailAccess {
   async listRecent({ account_id = null, folder = 'INBOX', limit = 20 }) {
     const account = this.account(account_id);
     const n = Math.min(Math.max(Number(limit) || 20, 1), MAX_LIST);
+    if (account.mode === 'private') return this.privateTotals(account, folder);
     return this.withClient(account, async (client) => {
       const status = await client.status(folder, { messages: true, unseen: true });
       const box = await client.mailboxOpen(folder, { readOnly: true });
       const total = box.exists;
       const base = { account_id: account.account_id, folder, total, unseen: status.unseen ?? null };
-      if (account.mode === 'private') return { ...base, messages: [], note: PRIVATE_NOTE, _count: 1 };
       const messages = [];
       if (total > 0) {
         for await (const msg of client.fetch(`${Math.max(1, total - n + 1)}:*`, { uid: true, envelope: true, internalDate: true, size: true, flags: true })) messages.push(this.envelope(msg));
@@ -204,6 +205,23 @@ export class MailAccess {
       messages.reverse();
       return { ...base, messages, _count: messages.length };
     });
+  }
+
+  // A private mailbox gives only the INBOX totals. Any other folder name gets
+  // one answer whether or not it exists, and a server error never echoes
+  // the server's text (it could say "no such folder").
+  async privateTotals(account, folder) {
+    const uniform = () => err('private', PRIVATE_FOLDER_NOTE);
+    if (String(folder).toUpperCase() !== 'INBOX') throw uniform();
+    try {
+      return await this.withClient(account, async (client) => {
+        const status = await client.status('INBOX', { messages: true, unseen: true });
+        return { account_id: account.account_id, folder: 'INBOX', total: status.messages ?? null, unseen: status.unseen ?? null, messages: [], note: PRIVATE_NOTE, _count: 1 };
+      });
+    } catch (e) {
+      if (e.code === 'consent_required') throw e;
+      throw uniform();
+    }
   }
 
   async search({ account_id = null, folder = 'INBOX', query = null, from = null, since = null, limit = 20 }) {
@@ -344,6 +362,7 @@ export function mailTools(options = {}) {
         const account = access(ctx).account(a.account_id);
         const outside = recipientsOutside(a.to, a.cc, account.user);
         return {
+          bind: { account_id: account.account_id, user: account.user, host: account.host, port: account.port },
           title: `טיוטת מייל (לא נשלחת) · Mail draft (not sent): ${a.subject}`,
           lines: [`חשבון · Account: ${account.user}`, `אל · To: ${a.to}`, ...(a.cc ? [`העתק · Cc: ${a.cc}`] : []), ...(outside.length ? [`שימו לב: נמענים מחוץ לדומיין שלכם · External recipients: ${outside.join(', ')}`] : [])],
           content: a.body,

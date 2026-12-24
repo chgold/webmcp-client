@@ -130,7 +130,17 @@ export function docxText(buf) {
   return out.join('').replace(/\n\n\n+/g, '\n\n').trim();
 }
 
-export function xlsxText(buf) {
+export const XLSX_MAX_CHARS = 200000;
+const STOP = Symbol('stop');
+
+export function xlsxText(buf, maxChars = XLSX_MAX_CHARS) {
+  return xlsxTextInfo(buf, maxChars).text;
+}
+
+// The output is counted WHILE it is built and building stops at maxChars:
+// one shared string referenced by many cells (a 1 KB file naming a 1 MB
+// string 100 times) never becomes a 100M-character string.
+export function xlsxTextInfo(buf, maxChars = XLSX_MAX_CHARS) {
   const files = readZipEntries(buf, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
   const shared = [];
   const ss = partText(files, 'xl/sharedStrings.xml') || '';
@@ -144,29 +154,52 @@ export function xlsxText(buf) {
   }, (text) => { if (inSi && inT) cur += xmlText(text); });
   const sheets = [...files.keys()].filter((n) => n.startsWith('xl/worksheets/')).sort();
   const out = [];
+  let used = 0;
+  let truncated = false;
+  // every piece of output goes through here; +1 for the separator after it
+  const take = (str) => {
+    if (used + str.length + 1 > maxChars) {
+      const room = Math.max(0, maxChars - used);
+      truncated = true;
+      used = maxChars;
+      throw Object.assign(new Error('limit'), { [STOP]: str.slice(0, room) });
+    }
+    used += str.length + 1;
+    return str;
+  };
+  try {
   for (const name of sheets) {
-    out.push(`# ${name.replace(/^xl\/worksheets\//, '').replace(/\.xml$/, '')}`);
+    out.push(take(`# ${name.replace(/^xl\/worksheets\//, '').replace(/\.xml$/, '')}`));
     const xml = partText(files, name);
     let cells = null;
     let cell = null;
     let field = null;
     const endCell = () => {
       if (!cell || !cells) return;
-      if (cell.type === 's' && cell.v !== undefined) cells.push(shared[Number(cell.v)] ?? '');
-      else if (cell.t !== undefined) cells.push(xmlText(cell.t));
-      else cells.push(cell.v !== undefined ? xmlText(cell.v) : '');
+      const c = cell;
       cell = null;
+      if (c.type === 's' && c.v !== undefined) cells.push(take(shared[Number(c.v)] ?? ''));
+      else if (c.t !== undefined) cells.push(take(xmlText(c.t)));
+      else cells.push(take(c.v !== undefined ? xmlText(c.v) : ''));
     };
     scanXml(xml, (tname, tagText, closing, self) => {
       if (tname === 'row') {
-        if (!closing) { cells = []; if (self) { out.push(''); cells = null; } } else if (cells) { endCell(); out.push(cells.join('\t')); cells = null; }
+        if (!closing) { cells = []; if (self) { out.push(take('')); cells = null; } } else if (cells) { endCell(); out.push(cells.join('\t')); cells = null; }
       } else if (tname === 'c' && cells) {
         if (!closing) { endCell(); cell = { type: attr(tagText, 't') }; if (self) endCell(); } else endCell();
       } else if ((tname === 'v' || tname === 't') && cell) {
         field = !closing && !self ? tname : null;
         if (field && cell[field] === undefined) cell[field] = '';
       }
-    }, (text) => { if (cell && field) cell[field] += text; });
+    }, (text) => { if (cell && field && cell[field].length < maxChars) cell[field] += text; });
+    // a row left open at the end of the sheet still counts
+    if (cells && cells.length) { out.push(cells.join('\t')); cells = null; }
   }
-  return out.join('\n').trim();
+  } catch (e) {
+    if (!(STOP in e)) throw e;
+    // keep what fits: the cells of the row being built, then the cut piece
+    if (e[STOP]) out.push(e[STOP]);
+  }
+  const text = out.join('\n').trim();
+  return { text: text.length > maxChars ? text.slice(0, maxChars) : text, truncated };
 }

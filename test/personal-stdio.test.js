@@ -43,7 +43,9 @@ test('personal server over stdio: tools listed, write gated, user CLI adds a fol
     assert.equal(req.status, 'confirmation_required');
     assert.ok(!JSON.stringify(first).includes('/c/'), 'the page URL never reaches the agent');
     const url = readFileSync(browserLog, 'utf8').trim().split(/\r?\n/).pop();
-    assert.equal((await decideInBrowser(url)).status, 200);
+    assert.ok(!/[?&]k=/.test(url), 'no key in the URL the browser gets (argv / history)');
+    assert.equal((await decideInBrowser(url)).status, 425, 'approve right after the page appeared is refused (dwell)');
+    assert.equal((await decideInBrowser(url, 'approve', { readMs: 3100 })).status, 200);
     const done = await h.callTool('local_tasks_add', { title: 'call the accountant', confirmation_id: req.confirmation_id });
     assert.equal(JSON.parse(done.content[0].text).status, 'ok');
   } finally {

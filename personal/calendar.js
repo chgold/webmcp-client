@@ -94,6 +94,10 @@ function parseDate(prop, defaultTz) {
   const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
   if (!m) throw new Error(`bad date ${v}`);
   const fields = { y: +m[1], mo: +m[2], d: +m[3], h: +(m[4] || 0), mi: +(m[5] || 0), s: +(m[6] || 0) };
+  // a date that does not exist (month 13, day 99, 30 February) is refused:
+  // it would make every recurrence step empty
+  if (fields.y < 1 || fields.mo < 1 || fields.mo > 12 || fields.d < 1 || fields.h > 23 || fields.mi > 59 || fields.s > 60
+    || new Date(Date.UTC(fields.y, fields.mo - 1, fields.d)).getUTCDate() !== fields.d) throw new Error(`bad date ${v}`);
   const allDay = prop.params.VALUE === 'DATE' || !m[4];
   return { fields, allDay, tz: m[7] ? 'UTC' : prop.params.TZID || defaultTz };
 }
@@ -109,7 +113,7 @@ function parseDuration(v) {
   return m[1] === '-' ? -ms : ms;
 }
 
-export function parseIcs(text, defaultTz = userTimeZone(), { onTruncate = () => {} } = {}) {
+export function parseIcs(text, defaultTz = userTimeZone(), { onTruncate = () => {}, budget = new Budget() } = {}) {
   const events = [];
   let cur = null;
   for (const line of unfold(text)) {
@@ -136,6 +140,7 @@ export function parseIcs(text, defaultTz = userTimeZone(), { onTruncate = () => 
         else if (p.name === 'RRULE') cur.rrule = Object.fromEntries(p.value.split(';').map((x) => x.split('=')).map(([k, v]) => [k.toUpperCase(), v]));
         else if (p.name === 'EXDATE') {
           for (const v of p.value.split(',').slice(0, 500)) {
+            if (cur.exdates.length >= 500 || !budget.take()) break;
             const dt = parseDate({ ...p, value: v }, defaultTz);
             cur.exdates.push(fieldsToUtc(dt.fields, dt.tz));
           }
@@ -191,18 +196,30 @@ function* occurrences(ev, fromUtc = -Infinity, budget = new Budget()) {
         n = inFirstWeek + (i0 - 1) * byDay.length;
       } else n = i0;
     } else if (r.FREQ === 'MONTHLY') {
-      // months are cheap to count without time-zone work
-      for (let i = 0; i < 120000; i++) {
-        const t = new Date(Date.UTC(f0.y, f0.mo - 1 + (i + 1) * interval, 1));
-        if (t.getTime() >= target) break;
-        const c = new Date(Date.UTC(f0.y, f0.mo - 1 + i * interval, f0.d));
-        if (c.getUTCDate() === f0.d) n++;
-        i0 = i + 1;
+      // jump straight to the month before the window: no loop over the years
+      const tm = new Date(target);
+      const months = (tm.getUTCFullYear() - f0.y) * 12 + (tm.getUTCMonth() - (f0.mo - 1));
+      i0 = Math.max(0, Math.floor(months / interval) - 1);
+      if (f0.d <= 28 || count === Infinity) n = i0; // every month has the day (or COUNT does not matter)
+      else {
+        // days 29-31 are missing in some months; COUNT needs the exact number,
+        // counted against the same work budget
+        for (let i = 0; i < i0; i++) {
+          if (!budget.take()) return;
+          if (new Date(Date.UTC(f0.y, f0.mo - 1 + i * interval, f0.d)).getUTCDate() === f0.d) n++;
+          if (n >= count) return;
+        }
       }
     }
     if (n >= count) return;
   }
-  for (let i = i0, steps = 0; steps < ICS_LIMITS.maxStepsPerEvent && n < count; i++, steps++) {
+  for (let i = i0, steps = 0; n < count; i++, steps++) {
+    // every step counts, also one that yields nothing (e.g. 31 in April)
+    if (steps >= ICS_LIMITS.maxStepsPerEvent) {
+      budget.exhausted = true;
+      return;
+    }
+    if (!budget.take()) return;
     let candidates;
     if (r.FREQ === 'DAILY') candidates = [addDays(f0, i * interval)];
     else if (r.FREQ === 'WEEKLY') {
@@ -239,10 +256,11 @@ export function expandEvents(events, fromUtc, toUtcMs, tz = userTimeZone(), budg
     if (!budget.take()) break;
     const start0 = fieldsToUtc(ev.start.fields, ev.start.tz);
     const length = ev.end ? fieldsToUtc(ev.end.fields, ev.end.tz) - start0 : ev.duration || (ev.start.allDay ? DAY : 0);
+    const exdates = new Set(ev.exdates);
     for (const f of occurrences(ev, fromUtc - Math.max(0, Math.min(length, 366 * DAY)), budget)) {
       const s = fieldsToUtc(f, ev.start.tz);
       if (s >= toUtcMs) break;
-      if (s + Math.max(length, 1) <= fromUtc || ev.exdates.includes(s)) continue;
+      if (s + Math.max(length, 1) <= fromUtc || exdates.has(s)) continue;
       const day = `${f.y}-${String(f.mo).padStart(2, '0')}-${String(f.d).padStart(2, '0')}`;
       out.push({
         uid: ev.uid || null,
@@ -328,7 +346,8 @@ export function calendarTools() {
         const text = ctx.files.readBytes(target, 10 * 1024 * 1024).buf.toString('utf-8');
         let truncated = false;
         const budget = new Budget();
-        const events = expandEvents(parseIcs(text, undefined, { onTruncate: () => { truncated = true; } }), fromUtc, toUtcMs, tz, budget);
+        // one work budget for the whole call: parsing, skipping and expanding
+        const events = expandEvents(parseIcs(text, undefined, { onTruncate: () => { truncated = true; }, budget }), fromUtc, toUtcMs, tz, budget);
         return { time_zone: tz, from: a.from, to: a.to || a.from, events, ...(truncated || budget.exhausted ? { truncated: true, note: 'the calendar file is too large or too complex; only part of it was read' } : {}), _count: events.length };
       },
     },

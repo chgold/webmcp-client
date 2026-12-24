@@ -8,7 +8,7 @@ import { openSecretStore } from '../lib/secret-store.js';
 import { PersonalDb } from '../personal/db.js';
 import { wrapUntrusted, neutralize } from '../personal/untrusted.js';
 import { CONFIRM_TTL_MS } from '../personal/confirm.js';
-import { newContext, sandbox, cleanup, decideInBrowser, callApproved, httpReq, makeDocx, makeZip, FakeClock } from './personal-helpers.js';
+import { newContext, sandbox, cleanup, decideInBrowser, callApproved, httpReq, viewPage, makeDocx, makeZip, FakeClock } from './personal-helpers.js';
 
 const IS_WINDOWS = process.platform === 'win32';
 const dirs = [];
@@ -173,7 +173,7 @@ test('write tool needs confirmation; approval is single use and bound to the arg
   const notYet = await ctx.call('local_files_writeOutput', { ...args, confirmation_id: first.data.confirmation_id });
   assert.equal(notYet.data.error.code, 'not_approved_yet');
 
-  const page = await httpReq(first.data.confirm_url);
+  const page = await viewPage(first.data.confirm_url);
   assert.match(page.body, /hello/, 'page shows the full content');
   assert.equal(page.headers['x-frame-options'], 'DENY');
   assert.equal((await decideInBrowser(first.data.confirm_url)).status, 200);
@@ -193,8 +193,8 @@ test('confirmation page refuses foreign Origin, wrong Host, missing CSRF; reject
   const u = new URL(first.data.confirm_url);
   assert.equal((await decideInBrowser(first.data.confirm_url, 'approve', { origin: 'https://evil.example' })).status, 403);
   assert.equal((await httpReq(first.data.confirm_url, { headers: { Host: `localhost:${u.port}` } })).status, 421, 'DNS-rebinding host refused');
-  assert.equal((await httpReq(`${u.origin}${u.pathname}?k=wrong`)).status, 403);
-  const noCsrf = await httpReq(`${u.origin}${u.pathname}/approve`, { method: 'POST', headers: { Origin: u.origin, 'Content-Type': 'application/x-www-form-urlencoded' }, body: `k=${u.searchParams.get('k')}` });
+  await viewPage(first.data.confirm_url);
+  const noCsrf = await httpReq(`${u.origin}${u.pathname}/approve`, { method: 'POST', headers: { Origin: u.origin, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'nonce=wrong' });
   assert.equal(noCsrf.status, 403);
   assert.equal((await ctx.call('local_tasks_add', { title: 'x', confirmation_id: first.data.confirmation_id })).data.error.code, 'not_approved_yet');
   assert.equal((await decideInBrowser(first.data.confirm_url, 'reject')).status, 200);
