@@ -1167,7 +1167,7 @@ async function main() {
   // Zod. Our schemas are raw JSON Schema proxied from remote manifests, so they would
   // all degrade to an empty schema and lose their parameters.
   server = new Server(
-    { name: 'WebMCP Meta Client', version: '2.2.2' },
+    { name: 'WebMCP Meta Client', version: '2.3.0' },
     { capabilities: { tools: { listChanged: true } } }
   );
 

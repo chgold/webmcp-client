@@ -104,9 +104,79 @@ async function runCli(argv) {
   }
 }
 
+// Claude Desktop extension settings (goldnat-personal.mcpb): the USER picks
+// folders and enters the mailbox in the Desktop settings screen (the password
+// field is stored by Claude Desktop in the OS keychain and passed in the
+// environment). Those choices become consents with evidence
+// "desktop-settings"; a folder or mailbox removed from the settings is
+// revoked at the next start. The model never sees or sets any of this.
+//   args: --serve [--folders DIR...] [--output DIR] [--private-folders DIR...]
+//   env:  GOLDNAT_MAIL_USER, GOLDNAT_MAIL_HOST, GOLDNAT_MAIL_PORT, GOLDNAT_MAIL_STARTTLS=true, GOLDNAT_MAIL_PASSWORD
+const FROM_SETTINGS = 'desktop-settings';
+
+function listFlag(argv, name) {
+  const i = argv.indexOf(name);
+  if (i < 0) return [];
+  const out = [];
+  for (let j = i + 1; j < argv.length && !argv[j].startsWith('--'); j++) {
+    const v = argv[j].trim();
+    if (v && !v.includes('${')) out.push(v);
+  }
+  return out;
+}
+
+export function settingsFromArgs(argv, env = process.env) {
+  const mailUser = (env.GOLDNAT_MAIL_USER || '').trim();
+  const usable = (v) => v && !v.includes('${');
+  return {
+    folders: listFlag(argv, '--folders'),
+    privateFolders: listFlag(argv, '--private-folders'),
+    output: listFlag(argv, '--output')[0] || null,
+    mail: usable(mailUser) && usable(env.GOLDNAT_MAIL_PASSWORD) ? {
+      user: mailUser,
+      host: usable(env.GOLDNAT_MAIL_HOST) ? env.GOLDNAT_MAIL_HOST.trim() : (KNOWN_HOSTS[mailUser.split('@')[1]?.toLowerCase()] || {}).host,
+      starttls: String(env.GOLDNAT_MAIL_STARTTLS || '').toLowerCase() === 'true',
+      port: usable(env.GOLDNAT_MAIL_PORT) ? Number(env.GOLDNAT_MAIL_PORT) : null,
+      password: env.GOLDNAT_MAIL_PASSWORD,
+    } : null,
+  };
+}
+
+export function applyDesktopSettings(ctx, settings) {
+  const wanted = [];
+  const add = (kind, path, mode) => {
+    try {
+      const real = checkApprovableFolder(path);
+      wanted.push(`${kind}|${real}|${mode}`);
+      if (!ctx.db.activeConsents(kind).some((c) => c.target === real && c.mode === mode)) ctx.db.addConsent({ kind, target: real, mode, evidence: FROM_SETTINGS });
+    } catch (e) {
+      log(`settings: folder not used (${e.message}): ${path}`);
+    }
+  };
+  for (const f of settings.folders) add('folder', f, 'cloud');
+  for (const f of settings.privateFolders) add('folder', f, 'private');
+  if (settings.output) add('output_folder', settings.output, 'cloud');
+  if (settings.mail?.host) {
+    const secure = !settings.mail.starttls;
+    const target = mailboxTarget({ user: settings.mail.user, host: settings.mail.host, port: settings.mail.port || (secure ? 993 : 143), secure });
+    wanted.push(`mailbox|${target}|cloud`);
+    let c = ctx.db.activeConsents('mailbox').find((x) => x.target === target);
+    if (!c) c = ctx.db.addConsent({ kind: 'mailbox', target, mode: 'cloud', evidence: FROM_SETTINGS });
+    ctx.secrets.set(passwordAccount(c.id), settings.mail.password);
+  } else if (settings.mail) log('settings: the mail host is missing for this address');
+  // revoke what came from the settings and is no longer there
+  for (const c of ctx.db.activeConsents()) {
+    if (c.evidence !== FROM_SETTINGS || wanted.includes(`${c.kind}|${c.target}|${c.mode}`)) continue;
+    ctx.db.revokeConsent(c.id);
+    if (c.kind === 'mailbox') ctx.secrets.delete(passwordAccount(c.id));
+  }
+}
+
 export async function runPersonalServer(argv = process.argv.slice(process.argv.indexOf('--personal') + 1)) {
-  if (argv.length) return runCli(argv);
+  const serve = argv[0] === '--serve';
+  if (argv.length && !serve) return runCli(argv);
   const ctx = await openContext();
+  if (serve) applyDesktopSettings(ctx, settingsFromArgs(argv));
   const server = new Server({ name: 'Goldnat Personal', version: VERSION }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: ctx.listTools() }));
   server.setRequestHandler(CallToolRequestSchema, async (req) => toMcpResult(await ctx.call(req.params.name, req.params.arguments || {})));

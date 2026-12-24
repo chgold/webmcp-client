@@ -1,4 +1,4 @@
-# goldnat-client v2.2.2 (formerly webmcp-client)
+# goldnat-client v2.3.0 (branch personal-agent-phase0, not published) (formerly webmcp-client)
 
 Meta MCP Client for WebMCP-compliant servers. Configure **once** in any MCP client, then add/remove any number of WebMCP sites dynamically. No restart required.
 
@@ -364,12 +364,18 @@ client never gets file or mail access:
 goldnat-client --personal                      # MCP server (stdio) with local_* tools
 goldnat-client --personal add-folder ~/Documents/Invoices [--private]
 goldnat-client --personal add-folder ~/Documents/Goldnat-out --output
-GOLDNAT_MAIL_PASSWORD=... goldnat-client --personal add-mail --user me@gmail.com   # Gmail: app password
+GOLDNAT_MAIL_PASSWORD=... goldnat-client --personal add-mail --user me@gmail.com   # Gmail: app password; --starttls for port 143
 goldnat-client --personal verify               # check the action log
 ```
 
-- Reads: approved folders only (text, DOCX, XLSX), mail (IMAP), `.ics` calendars, local memory and tasks.
-- Every write (output file, mail draft, `.ics` event, memory, tasks, rules, consents, delete-all) waits for **your** approval on a page on `127.0.0.1`; the AI cannot approve. Nothing is sent, deleted or paid in phase 0.
-- Content from mail/files is marked untrusted; "private" folders and mailboxes return counts only.
+**Claude Desktop:** a separate extension, `goldnat-personal-<version>-<os>-<arch>.mcpb`
+(`node mcpb/personal/build.mjs`; CI builds one per OS). Folders, the output folder and the
+mailbox are chosen in the extension's settings screen; the mail password is kept by Claude
+Desktop in the OS keychain. The regular `goldnat-client.mcpb` is unchanged.
+Live test steps: [docs/personal/live-test-checklist.md](docs/personal/live-test-checklist.md).
+
+- Reads: approved folders only (text, PDF, DOCX, XLSX), mail (IMAP), `.ics` calendars, local memory and tasks.
+- Every write (output file, mail draft, `.ics` event, memory, tasks, rules, consents, delete-all) waits for **your** approval on a page this program opens in your browser; the page address never goes to the AI, and without a browser nothing can be approved. Nothing is sent, deleted or paid in phase 0.
+- Content from mail/files is marked untrusted; "private" folders and mailboxes never send content, names, sizes, dates or per-search counts to the AI.
 - Memory lives on this computer in an encrypted SQLite file; the key is in the OS keychain. Site tokens also move from `sites.json` to the keychain.
-- Threat model: [docs/personal/threat-model.md](docs/personal/threat-model.md). Tests: `npm run test:personal` (includes a 30-case prompt-injection corpus).
+- Threat model: [docs/personal/threat-model.md](docs/personal/threat-model.md). Tests: `npm run test:personal` (includes a 40-case prompt-injection corpus); live IMAP: `GOLDNAT_LIVE_IMAP=creds.json npm run test:live-imap`.

@@ -451,3 +451,30 @@ test('secret store: passphrase files from the old scrypt cost still open and are
     delete process.env.GOLDNAT_SECRET_PASSPHRASE;
   }
 });
+
+test('desktop settings: chosen folders/mailbox become consents; removed ones are revoked; no model involved', async () => {
+  const { applyDesktopSettings, settingsFromArgs } = await import('../personal/server.js');
+  const { ctx, secrets } = await newContext();
+  contexts.push(ctx);
+  const a = sandbox('set-a-');
+  const b = sandbox('set-b-');
+  const o = sandbox('set-o-');
+  dirs.push(a, b, o);
+  const argv = ['--serve', '--folders', a, b, '--private-folders', '${user_config.private_folders}', '--output', o];
+  const env = { GOLDNAT_MAIL_USER: 'me@gmail.com', GOLDNAT_MAIL_HOST: '', GOLDNAT_MAIL_PASSWORD: 'app-pass', GOLDNAT_MAIL_STARTTLS: 'false', GOLDNAT_MAIL_PORT: '${user_config.mail_port}' };
+  const s1 = settingsFromArgs(argv, env);
+  assert.equal(s1.privateFolders.length, 0, 'an unfilled placeholder is ignored');
+  assert.equal(s1.mail.host, 'imap.gmail.com');
+  applyDesktopSettings(ctx, s1);
+  applyDesktopSettings(ctx, s1);
+  const active = ctx.db.activeConsents();
+  assert.equal(active.filter((c) => c.kind === 'folder').length, 2, 'idempotent');
+  assert.equal(active.filter((c) => c.kind === 'output_folder').length, 1);
+  const mbox = active.find((c) => c.kind === 'mailbox');
+  assert.equal(mbox.target, 'imaps://me%40gmail.com@imap.gmail.com:993');
+  assert.equal(secrets.get(`mail:${mbox.id}`), 'app-pass');
+  applyDesktopSettings(ctx, settingsFromArgs(['--serve', '--folders', a], {}));
+  const after = ctx.db.activeConsents();
+  assert.deepEqual(after.map((c) => c.kind), ['folder']);
+  assert.equal(secrets.get(`mail:${mbox.id}`), null, 'mail password removed with the mailbox');
+});

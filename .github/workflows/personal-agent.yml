@@ -30,3 +30,53 @@ jobs:
           # The real keychain is exercised where the runner has one.
           GOLDNAT_TEST_OS_KEYCHAIN: ${{ matrix.os != 'ubuntu-latest' && '1' || '0' }}
           GOLDNAT_TZ: Asia/Jerusalem
+
+  # T10: the separate Claude Desktop extension, built and smoke-tested on each OS
+  package:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - name: Build goldnat-personal .mcpb
+        run: node mcpb/personal/build.mjs
+      - name: Smoke test the package as Claude Desktop runs it
+        shell: bash
+        run: node mcpb/personal/smoke.mjs mcpb/dist/goldnat-personal-*.mcpb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goldnat-personal-${{ matrix.os }}
+          path: |
+            mcpb/dist/goldnat-personal-*.mcpb
+            mcpb/dist/goldnat-personal-*.sha256
+            mcpb/dist/goldnat-personal-*.tools.json
+          retention-days: 14
+
+  # The existing users' package must not change: its manifest, build script
+  # and icon equal master, and the regular client's tools are identical.
+  existing-package-unchanged:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: mcpb/manifest.json, build.sh and icon.png equal master
+        run: git diff --exit-code origin/master -- mcpb/manifest.json mcpb/build.sh mcpb/icon.png
+      - name: Regular client tool list equals master
+        run: |
+          npm ci
+          mkdir -p /tmp/master && git archive origin/master | tar -x -C /tmp/master
+          (cd /tmp/master && npm ci --omit=dev --no-audit --no-fund)
+          node test/tool-list.mjs /tmp/master/index.js > /tmp/master-tools.json
+          node test/tool-list.mjs index.js > /tmp/branch-tools.json
+          diff /tmp/master-tools.json /tmp/branch-tools.json
