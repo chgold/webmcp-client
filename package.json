@@ -36,7 +36,8 @@
     "test": "node test/run.js",
     "test:replay": "node test/replay-real-manifest.js",
     "test:live": "node test/live.js",
-    "test:personal": "node --test --test-concurrency=1 test/personal.test.js test/personal-mail.test.js test/personal-calendar.test.js test/personal-stdio.test.js test/injection/injection.test.js"
+    "test:personal": "node --test --test-concurrency=1 test/personal.test.js test/personal-mail.test.js test/personal-calendar.test.js test/personal-stdio.test.js test/injection/injection.test.js",
+    "test:live-imap": "node --test --test-concurrency=1 test/live-imap.test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
