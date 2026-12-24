@@ -41,8 +41,11 @@ class RateLimiter {
     if (this.calls.length >= CALLS_PER_MINUTE) throw new ToolError('rate_limited', `more than ${CALLS_PER_MINUTE} calls in a minute; wait and try again`);
     this.calls.push(t);
   }
+  // Every call counts at least 1 item, so calls on private sources (which
+  // return no items) still use up the hourly budget.
   checkItems(source, n) {
-    if (!source || !n) return;
+    if (!source) return;
+    n = Math.max(1, Number(n) || 0);
     const t = this.now();
     const list = (this.items.get(source) || []).filter((x) => t - x.t < 3600000);
     const used = list.reduce((a, x) => a + x.n, 0);
@@ -53,8 +56,13 @@ class RateLimiter {
 }
 
 function factOut(f) {
-  return { ...f, value: f.private ? PRIVATE_VALUE : wrapUntrusted('memory', `fact:${f.id}`, f.value), private: Boolean(f.private), confirmed_by_user: Boolean(f.confirmed_by_user) };
+  if (f.private) {
+    return { id: f.id, kind: f.kind, subject: PRIVATE_VALUE, value: PRIVATE_VALUE, private: true, confirmed_by_user: Boolean(f.confirmed_by_user), created_at: f.created_at, updated_at: f.updated_at, expires_at: f.expires_at };
+  }
+  return { ...f, value: wrapUntrusted('memory', `fact:${f.id}`, f.value), private: false, confirmed_by_user: Boolean(f.confirmed_by_user) };
 }
+
+const VIS = (p) => (p ? 'פרטי: נשאר במחשב, לא מוצג ל-AI · private (stays on this device)' : 'רגיל: ה-AI יכול לראות · normal (the AI can see it)');
 
 function taskOut(t) {
   return { ...t, title: wrapUntrusted('memory', `task:${t.id}`, t.title), next_action: t.next_action ? wrapUntrusted('memory', `task:${t.id}`, t.next_action) : null };
@@ -103,7 +111,6 @@ export function buildTools(extra = []) {
       inputSchema: schema({ path: str('Absolute path, or relative to folder_id'), folder_id: int('Approved folder id') }),
       run: (a, ctx) => {
         const r = ctx.files.list(a);
-        if (r.mode === 'private') return { ...r, entries: [], entry_count: r.entries.length, note: 'private folder: names and content stay on this device', _count: r.entries.length };
         return { ...r, _count: r.entries.length };
       },
     },
@@ -160,7 +167,18 @@ export function buildTools(extra = []) {
       prepare: (a, ctx) => {
         const f = ctx.db.getFact(a.id);
         if (!f) throw new ToolError('not_found', `fact ${a.id} not found`);
-        return { title: `עדכון עובדה #${f.id} · Update fact`, lines: [`לפני · Before: ${f.private ? PRIVATE_VALUE : f.value}`], content: a.value ?? null };
+        // The page is seen only by the user, so it shows real values: every
+        // field that changes, before -> after, including visibility.
+        const lines = [];
+        for (const k of ['kind', 'subject', 'value']) {
+          if (a[k] !== undefined && a[k] !== f[k]) lines.push(`${k}: «${f[k]}» → «${a[k]}»`);
+        }
+        if (a.private !== undefined && Boolean(a.private) !== Boolean(f.private)) {
+          lines.push(`נראות · Visibility: ${VIS(f.private)} → ${VIS(a.private)}`);
+          if (!a.private) lines.push('שימו לב: אחרי האישור ה-AI יראה את העובדה הזו (נושא וערך) · After approval the AI will see this fact (subject and value)');
+        }
+        if (!lines.length) lines.push('אין שינוי · nothing changes');
+        return { title: `עדכון עובדה #${f.id} · Update fact #${f.id}`, lines, content: null };
       },
       run: (a, ctx) => ({ fact: factOut(ctx.db.updateFact(a.id, a)) }),
     },
@@ -171,7 +189,7 @@ export function buildTools(extra = []) {
       prepare: (a, ctx) => {
         const f = ctx.db.getFact(a.id);
         if (!f) throw new ToolError('not_found', `fact ${a.id} not found`);
-        return { title: `מחיקת עובדה #${f.id} · Delete fact: ${f.subject}`, lines: [], content: f.private ? PRIVATE_VALUE : f.value };
+        return { title: `מחיקת עובדה #${f.id} · Delete fact: ${f.subject}`, agentTitle: `מחיקת עובדה #${f.id} · Delete fact #${f.id}`, lines: [], content: f.value };
       },
       run: (a, ctx) => ({ deleted: ctx.db.deleteFact(a.id) }),
     },
@@ -355,6 +373,8 @@ export class PersonalContext {
     const ignored = ['confirm', 'confirmed', 'approved', 'user_confirmed', 'force'].filter((k) => k in args);
     for (const k of ignored) delete args[k];
     try {
+      // start from what is on disk: another window may have changed it
+      this.db.refresh();
       this.limiter.checkCall();
       this.checkArgs(tool, args);
       if (!tool.write) {

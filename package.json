@@ -52,5 +52,10 @@
   },
   "devDependencies": {
     "hoodiecrow-imap": "^3.3.1"
+  },
+  "overrides": {
+    "imapflow": {
+      "nodemailer": "^7.0.13"
+    }
   }
 }

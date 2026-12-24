@@ -5,7 +5,7 @@ import { inflateRawSync } from 'zlib';
 
 const MAX_ENTRIES = 2000;
 
-export function readZipEntries(buf, wanted, { maxTotal = 20 * 1024 * 1024 } = {}) {
+export function readZipEntries(buf, wanted, { maxTotal = 20 * 1024 * 1024, maxEntry = 8 * 1024 * 1024 } = {}) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
@@ -31,11 +31,18 @@ export function readZipEntries(buf, wanted, { maxTotal = 20 * 1024 * 1024 } = {}
     if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) throw new Error('corrupt zip entry');
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const data = buf.subarray(start, start + csize);
-    const left = maxTotal - total;
+    const left = Math.min(maxTotal - total, maxEntry);
     if (usize > left) throw new Error('zip content too large when unpacked');
     let bytes;
     if (method === 0) bytes = data;
-    else if (method === 8) bytes = inflateRawSync(data, { maxOutputLength: Math.max(1, left) });
+    else if (method === 8) {
+      try {
+        bytes = inflateRawSync(data, { maxOutputLength: Math.max(1, left) });
+      } catch (e) {
+        if (e.code === 'ERR_BUFFER_TOO_LARGE' || /larger than|maxOutputLength/i.test(e.message)) throw new Error('zip content too large when unpacked');
+        throw e;
+      }
+    }
     else throw new Error(`unsupported zip compression method ${method}`);
     total += bytes.length;
     out.set(name, bytes);
@@ -43,47 +50,123 @@ export function readZipEntries(buf, wanted, { maxTotal = 20 * 1024 * 1024 } = {}
   return out;
 }
 
+// Text extraction is ONE linear pass over the XML (indexOf only, no
+// backtracking regexes), and each XML part is capped after inflating, so a
+// tiny hostile file cannot cost minutes of CPU.
+export const XML_PART_MAX_BYTES = 8 * 1024 * 1024;
+
 function xmlText(s) {
-  return s
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&amp;/g, '&');
+  if (s.indexOf('&') < 0) return s;
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const a = s.indexOf('&', i);
+    if (a < 0) { out += s.slice(i); break; }
+    out += s.slice(i, a);
+    const b = s.indexOf(';', a);
+    if (b < 0 || b - a > 12) { out += '&'; i = a + 1; continue; }
+    const ent = s.slice(a + 1, b);
+    let rep = null;
+    if (ent === 'lt') rep = '<';
+    else if (ent === 'gt') rep = '>';
+    else if (ent === 'quot') rep = '"';
+    else if (ent === 'apos') rep = "'";
+    else if (ent === 'amp') rep = '&';
+    else if (/^#\d{1,7}$/.test(ent) || /^#x[0-9a-f]{1,6}$/i.test(ent)) {
+      const cp = ent[1] === 'x' || ent[1] === 'X' ? parseInt(ent.slice(2), 16) : Number(ent.slice(1));
+      rep = cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    }
+    if (rep === null) { out += '&'; i = a + 1; } else { out += rep; i = b + 1; }
+  }
+  return out;
+}
+
+// Calls onTag(name, tagText, closing, selfClosing) and onText(text) in order.
+function scanXml(xml, onTag, onText) {
+  let i = 0;
+  const n = xml.length;
+  while (i < n) {
+    const lt = xml.indexOf('<', i);
+    if (lt < 0) { onText(xml.slice(i)); return; }
+    if (lt > i) onText(xml.slice(i, lt));
+    const gt = xml.indexOf('>', lt + 1);
+    if (gt < 0) return; // unterminated tag: the rest is dropped
+    const tag = xml.slice(lt + 1, gt);
+    i = gt + 1;
+    if (tag[0] === '?' || tag[0] === '!') continue;
+    const closing = tag[0] === '/';
+    const body = closing ? tag.slice(1) : tag;
+    let e = 0;
+    while (e < body.length && !' \t\r\n/'.includes(body[e])) e++;
+    onTag(body.slice(0, e), body, closing, !closing && tag.endsWith('/'));
+  }
+}
+
+function attr(tagText, name) {
+  const at = tagText.indexOf(` ${name}="`);
+  if (at < 0) return undefined;
+  const from = at + name.length + 3;
+  const end = tagText.indexOf('"', from);
+  return end < 0 ? undefined : tagText.slice(from, end);
+}
+
+function partText(files, name) {
+  const b = files.get(name);
+  if (!b) return null;
+  if (b.length > XML_PART_MAX_BYTES) throw new Error(`${name} is larger than ${XML_PART_MAX_BYTES} bytes when unpacked`);
+  return b.toString('utf-8');
 }
 
 export function docxText(buf) {
   const files = readZipEntries(buf, (n) => n === 'word/document.xml');
-  const xml = files.get('word/document.xml')?.toString('utf-8');
+  const xml = partText(files, 'word/document.xml');
   if (!xml) throw new Error('word/document.xml missing');
-  return xmlText(
-    xml.replace(/<w:tab\/>/g, '\t').replace(/<\/w:p>/g, '\n').replace(/<w:br\/>/g, '\n').replace(/<[^>]+>/g, '')
-  ).replace(/\n{3,}/g, '\n\n').trim();
+  const out = [];
+  scanXml(xml, (name, _t, closing) => {
+    if (!closing && name === 'w:tab') out.push('\t');
+    else if (!closing && name === 'w:br') out.push('\n');
+    else if (closing && name === 'w:p') out.push('\n');
+  }, (text) => out.push(xmlText(text)));
+  return out.join('').replace(/\n\n\n+/g, '\n\n').trim();
 }
 
 export function xlsxText(buf) {
   const files = readZipEntries(buf, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
   const shared = [];
-  const ss = files.get('xl/sharedStrings.xml')?.toString('utf-8') || '';
-  for (const si of ss.match(/<si>[\s\S]*?<\/si>/g) || []) {
-    shared.push(xmlText((si.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || []).map((t) => t.replace(/<[^>]+>/g, '')).join('')));
-  }
+  const ss = partText(files, 'xl/sharedStrings.xml') || '';
+  let inSi = false;
+  let inT = false;
+  let cur = '';
+  scanXml(ss, (name, _t, closing, self) => {
+    if (name === 'si') {
+      if (!closing) { inSi = true; cur = ''; if (self) { shared.push(''); inSi = false; } } else { shared.push(cur); inSi = false; }
+    } else if (name === 't') inT = !closing && !self;
+  }, (text) => { if (inSi && inT) cur += xmlText(text); });
   const sheets = [...files.keys()].filter((n) => n.startsWith('xl/worksheets/')).sort();
   const out = [];
   for (const name of sheets) {
     out.push(`# ${name.replace(/^xl\/worksheets\//, '').replace(/\.xml$/, '')}`);
-    const xml = files.get(name).toString('utf-8');
-    for (const row of xml.match(/<row[\s\S]*?<\/row>/g) || []) {
-      const cells = [];
-      for (const c of row.match(/<c\b[^>]*?(\/>|>[\s\S]*?<\/c>)/g) || []) {
-        const type = (c.match(/\bt="([^"]+)"/) || [])[1];
-        const v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
-        const inline = (c.match(/<t[^>]*>([\s\S]*?)<\/t>/) || [])[1];
-        if (type === 's' && v !== undefined) cells.push(shared[Number(v)] ?? '');
-        else if (inline !== undefined) cells.push(xmlText(inline));
-        else cells.push(v !== undefined ? xmlText(v) : '');
+    const xml = partText(files, name);
+    let cells = null;
+    let cell = null;
+    let field = null;
+    const endCell = () => {
+      if (!cell || !cells) return;
+      if (cell.type === 's' && cell.v !== undefined) cells.push(shared[Number(cell.v)] ?? '');
+      else if (cell.t !== undefined) cells.push(xmlText(cell.t));
+      else cells.push(cell.v !== undefined ? xmlText(cell.v) : '');
+      cell = null;
+    };
+    scanXml(xml, (tname, tagText, closing, self) => {
+      if (tname === 'row') {
+        if (!closing) { cells = []; if (self) { out.push(''); cells = null; } } else if (cells) { endCell(); out.push(cells.join('\t')); cells = null; }
+      } else if (tname === 'c' && cells) {
+        if (!closing) { endCell(); cell = { type: attr(tagText, 't') }; if (self) endCell(); } else endCell();
+      } else if ((tname === 'v' || tname === 't') && cell) {
+        field = !closing && !self ? tname : null;
+        if (field && cell[field] === undefined) cell[field] = '';
       }
-      out.push(cells.join('\t'));
-    }
+    }, (text) => { if (cell && field) cell[field] += text; });
   }
   return out.join('\n').trim();
 }

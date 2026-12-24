@@ -5,7 +5,7 @@
 //
 // Memory is rows, not conversation: dates, counts and carry-over are computed
 // here in code; the model only words the result.
-import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, chmodSync, unlinkSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync, chmodSync, unlinkSync, statSync, openSync, closeSync, writeSync } from 'fs';
 import { join } from 'path';
 import { createRequire } from 'module';
 import { encrypt, decrypt, deriveKey, randomKey, sha256Hex, canonicalJson } from '../lib/crypto.js';
@@ -13,6 +13,13 @@ import { encrypt, decrypt, deriveKey, randomKey, sha256Hex, canonicalJson } from
 const require = createRequire(import.meta.url);
 const IS_WINDOWS = process.platform === 'win32';
 const KEY_ACCOUNT = 'personal:db-master-key';
+// Head of the action-log chain (row count + last hash), kept in the secret
+// store, outside the DB file: a truncated tail or an older copy of the file
+// put back is detected by verifyAudit().
+const HEAD_ACCOUNT = 'personal:audit-head';
+const LOCK_WAIT_MS = 5000;
+const LOCK_STALE_MS = 15000;
+const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const AAD = 'goldnat-personal-db-v1';
 export const GENESIS_HASH = '0'.repeat(64);
 
@@ -102,29 +109,109 @@ export class PersonalDb {
     const SQL = await loadSql();
     const path = join(dir, 'personal.db.enc');
     let master = secrets.get(KEY_ACCOUNT);
-    let db;
-    if (existsSync(path)) {
-      if (!master) throw new Error('the personal DB exists but its key is missing from the secret store; it cannot be read');
-      const bytes = decrypt(deriveKey(Buffer.from(master, 'base64'), 'db'), readFileSync(path), AAD);
-      db = new SQL.Database(bytes);
-    } else {
-      if (!master) {
-        master = randomKey().toString('base64');
-        secrets.set(KEY_ACCOUNT, master);
-      }
-      db = new SQL.Database();
+    if (!existsSync(path) && !master) {
+      master = randomKey().toString('base64');
+      secrets.set(KEY_ACCOUNT, master);
     }
-    const self = new PersonalDb(db, path, Buffer.from(master, 'base64'), secrets);
-    db.exec(SCHEMA);
-    self.save();
+    if (!master) throw new Error('the personal DB exists but its key is missing from the secret store; it cannot be read');
+    const self = new PersonalDb(SQL, path, Buffer.from(master, 'base64'), secrets);
+    self.withLock(() => self.db.exec(SCHEMA));
     return self;
   }
 
-  constructor(db, path, master, secrets) {
-    this.db = db;
+  constructor(SQL, path, master, secrets) {
+    this.SQL = SQL;
+    this.db = null;
+    this.stamp = null;
     this.path = path;
+    this.lockPath = `${path}.lock`;
     this.key = deriveKey(master, 'db');
     this.secrets = secrets;
+    this.lockDepth = 0;
+  }
+
+  fileStamp() {
+    try {
+      const st = statSync(this.path);
+      return `${st.ino}:${st.size}:${st.mtimeMs}`;
+    } catch {
+      return null;
+    }
+  }
+
+  // Several processes (two MCP clients, the CLI) may use the same DB file.
+  // Every write runs under an exclusive lock file and starts from the copy on
+  // disk, so one process never overwrites what another wrote.
+  refresh() {
+    if (this.closed) return;
+    const stamp = this.fileStamp();
+    if (this.db && stamp === this.stamp) return;
+    if (stamp === null) {
+      if (this.db && this.stamp !== null) throw new Error('the personal data was deleted (by another window or the CLI); restart the personal module');
+      this.db ||= new this.SQL.Database();
+      return;
+    }
+    const next = new this.SQL.Database(decrypt(this.key, readFileSync(this.path), AAD));
+    this.db?.close();
+    this.db = next;
+    this.stamp = stamp;
+  }
+
+  acquireLock() {
+    const deadline = Date.now() + LOCK_WAIT_MS;
+    for (;;) {
+      try {
+        const fd = openSync(this.lockPath, 'wx', 0o600);
+        writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() }));
+        closeSync(fd);
+        return;
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+      }
+      let stale = false;
+      try {
+        const info = JSON.parse(readFileSync(this.lockPath, 'utf-8') || '{}');
+        const age = Date.now() - statSync(this.lockPath).mtimeMs;
+        let alive = true;
+        try {
+          process.kill(info.pid, 0);
+        } catch (err) {
+          alive = err.code === 'EPERM';
+        }
+        stale = !alive || age > LOCK_STALE_MS;
+      } catch {
+        stale = false;
+      }
+      if (stale) {
+        try {
+          unlinkSync(this.lockPath);
+        } catch {
+          // another process took it first
+        }
+        continue;
+      }
+      if (Date.now() > deadline) throw Object.assign(new Error('the personal DB is busy (another Goldnat Personal is writing); try again'), { code: 'db_busy' });
+      sleepMs(20);
+    }
+  }
+
+  withLock(fn) {
+    if (this.lockDepth > 0) return fn();
+    this.acquireLock();
+    this.lockDepth++;
+    try {
+      this.refresh();
+      const out = fn();
+      this.save();
+      return out;
+    } finally {
+      this.lockDepth--;
+      try {
+        unlinkSync(this.lockPath);
+      } catch {
+        // already gone
+      }
+    }
   }
 
   save() {
@@ -132,6 +219,7 @@ export class PersonalDb {
     const tmp = `${this.path}.${process.pid}.tmp`;
     writeFileSync(tmp, blob, { mode: 0o600 });
     renameSync(tmp, this.path);
+    this.stamp = this.fileStamp();
   }
 
   all(sql, params = []) {
@@ -157,16 +245,17 @@ export class PersonalDb {
 
   // Several statements as one unit, saved once at the end.
   tx(fn) {
-    this.db.exec('BEGIN');
-    try {
-      const out = fn();
-      this.db.exec('COMMIT');
-      this.save();
-      return out;
-    } catch (e) {
-      this.db.exec('ROLLBACK');
-      throw e;
-    }
+    return this.withLock(() => {
+      this.db.exec('BEGIN');
+      try {
+        const out = fn();
+        this.db.exec('COMMIT');
+        return out;
+      } catch (e) {
+        this.db.exec('ROLLBACK');
+        throw e;
+      }
+    });
   }
 
   index(kind, ref, body) {
@@ -364,14 +453,17 @@ export class PersonalDb {
 
   // ---- hash-chained action log (metadata only, never content) ----
   appendAudit({ tool, source = null, argFields = [], resultCount = null, decision }) {
-    const last = this.one('SELECT hash FROM audit ORDER BY id DESC LIMIT 1');
-    const row = { ts: nowIso(), tool, source, arg_fields: argFields.slice().sort().join(','), result_count: resultCount, decision };
-    const prev = last?.hash || GENESIS_HASH;
-    const hash = auditRowHash(prev, row);
-    this.run('INSERT INTO audit (ts, tool, source, arg_fields, result_count, decision, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?)',
-      [row.ts, row.tool, row.source, row.arg_fields, row.result_count, row.decision, prev, hash]);
-    this.save();
-    return hash;
+    return this.withLock(() => {
+      const last = this.one('SELECT hash FROM audit ORDER BY id DESC LIMIT 1');
+      const row = { ts: nowIso(), tool, source, arg_fields: argFields.slice().sort().join(','), result_count: resultCount, decision };
+      const prev = last?.hash || GENESIS_HASH;
+      const hash = auditRowHash(prev, row);
+      this.run('INSERT INTO audit (ts, tool, source, arg_fields, result_count, decision, prev_hash, hash) VALUES (?,?,?,?,?,?,?,?)',
+        [row.ts, row.tool, row.source, row.arg_fields, row.result_count, row.decision, prev, hash]);
+      const { n } = this.one('SELECT COUNT(*) AS n FROM audit');
+      this.secrets.set(HEAD_ACCOUNT, JSON.stringify({ count: n, head: hash }));
+      return hash;
+    });
   }
 
   listAudit(limit = 50) {
@@ -386,6 +478,17 @@ export class PersonalDb {
       if (auditRowHash(prev, row) !== row.hash) return { ok: false, rows: rows.length, broken_at: row.id, reason: 'row content changed after it was written' };
       prev = row.hash;
     }
+    let stored = null;
+    try {
+      stored = JSON.parse(this.secrets.get(HEAD_ACCOUNT) || 'null');
+    } catch {
+      stored = null;
+    }
+    if (stored) {
+      if (rows.length < stored.count) return { ok: false, rows: rows.length, expected_rows: stored.count, reason: 'rows are missing at the end of the log (tail cut, or an older copy of the DB was put back)' };
+      if (rows[stored.count - 1]?.hash !== stored.head) return { ok: false, rows: rows.length, broken_at: rows[stored.count - 1]?.id ?? null, reason: 'the log does not match the head kept in the keychain' };
+      if (rows.length > stored.count) return { ok: false, rows: rows.length, expected_rows: stored.count, reason: 'rows were added that the keychain head does not know' };
+    } else if (rows.length) return { ok: false, rows: rows.length, reason: 'the log head is missing from the keychain' };
     return { ok: true, rows: rows.length, head: prev };
   }
 
@@ -404,17 +507,27 @@ export class PersonalDb {
   // Destroys the key, then the file. A copy of the file made earlier can no
   // longer be decrypted.
   deleteAll() {
-    this.secrets.delete(KEY_ACCOUNT);
-    this.key.fill(0);
-    this.db.close();
-    if (existsSync(this.path)) unlinkSync(this.path);
-    this.closed = true;
+    this.acquireLock();
+    try {
+      this.secrets.delete(KEY_ACCOUNT);
+      this.secrets.delete(HEAD_ACCOUNT);
+      this.key.fill(0);
+      this.db?.close();
+      if (existsSync(this.path)) unlinkSync(this.path);
+      this.closed = true;
+    } finally {
+      try {
+        unlinkSync(this.lockPath);
+      } catch {
+        // gone
+      }
+    }
   }
 
+  // Nothing to flush: every change was saved under the lock when it was made.
   close() {
     if (!this.closed) {
-      this.save();
-      this.db.close();
+      this.db?.close();
       this.closed = true;
     }
   }

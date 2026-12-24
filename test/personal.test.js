@@ -270,22 +270,49 @@ test('files: read, list, search; traversal, symlink, secrets, size and type guar
   }
 });
 
-test('files: private folder returns no names or content, only counts', async () => {
+test('files: private folder gives one answer for everything (no content, names, size, dates, existence or match counts)', async () => {
   const { ctx } = await setup();
   const priv = sandbox('priv-');
   dirs.push(priv);
-  writeFileSync(join(priv, 'medical.txt'), 'blood test results confidential');
+  writeFileSync(join(priv, 'medical.txt'), 'blood test results confidential pin: 7391');
   const c = ctx.db.addConsent({ kind: 'folder', target: priv, mode: 'private' });
   const read = await ctx.call('local_files_read', { path: join(priv, 'medical.txt') });
-  assert.equal(read.data.private, true);
-  assert.equal(read.data._content, null);
-  assert.ok(!JSON.stringify(read.data).includes('blood test'));
+  const missing = await ctx.call('local_files_read', { path: join(priv, 'nothing-here.docx') });
+  assert.equal(read.ok, false);
+  assert.equal(read.data.error.code, 'private');
+  assert.deepEqual(read.data, missing.data, 'an existing and a missing file answer the same');
+  assert.ok(!/blood|medical|"size"|"modified"/.test(JSON.stringify(read.data)));
   const list = await ctx.call('local_files_list', { folder_id: c.id });
-  assert.deepEqual(list.data.entries, []);
-  assert.equal(list.data.entry_count, 1);
-  const s = await ctx.call('local_files_search', { query: 'blood' });
+  assert.equal(list.data.error.code, 'private');
+  // count oracle: a query that matches and one that does not give the same answer
+  const hit = await ctx.call('local_files_search', { query: 'pin: 7' });
+  const miss = await ctx.call('local_files_search', { query: 'pin: 8' });
+  assert.deepEqual({ ...hit.data, query: null }, { ...miss.data, query: null });
+  assert.equal(hit.data.matches.length, 0);
+  assert.equal(hit.data.private_folders_not_searched, 1);
+  assert.ok(!('private_matches' in hit.data));
+});
+
+test('files: a private folder inside a normal one stays private (read and search)', async () => {
+  const { ctx, docs } = await setup();
+  mkdirSync(join(docs, 'medical'));
+  writeFileSync(join(docs, 'medical', 'scan.txt'), 'diagnosis secret-xyz');
+  ctx.db.addConsent({ kind: 'folder', target: join(docs, 'medical'), mode: 'private' });
+  const r = await ctx.call('local_files_read', { path: join(docs, 'medical', 'scan.txt') });
+  assert.equal(r.data.error.code, 'private');
+  const s = await ctx.call('local_files_search', { query: 'secret-xyz' });
   assert.equal(s.data.matches.length, 0);
-  assert.equal(s.data.private_matches, 1);
+  assert.ok(!JSON.stringify(s.data.matches).includes('scan.txt'));
+});
+
+test('files: private calls still use the hourly item budget', async () => {
+  const { ctx } = await setup();
+  const priv = sandbox('priv-');
+  dirs.push(priv);
+  ctx.db.addConsent({ kind: 'folder', target: priv, mode: 'private' });
+  ctx.limiter.items.set('files', [{ t: ctx.now(), n: 500 }]);
+  const r = await ctx.call('local_files_search', { query: 'anything' });
+  assert.equal(r.data.error?.code, 'rate_limited');
 });
 
 test('files: zip bomb in a DOCX is refused', async () => {
@@ -378,4 +405,49 @@ test('tasks tool rolls over in code and lists needs_decision', async () => {
   const r = await ctx.call('local_tasks_list', {});
   assert.equal(r.data.carried_over_now, 1);
   assert.equal(r.data.tasks.length, 1);
+});
+
+// ---------------- review fixes (2026-12-24) ----------------
+test('confirmation: the page URL and key never reach the agent', async () => {
+  const { ctx } = await setup();
+  const r = await ctx.call('local_tasks_add', { title: 'x' });
+  assert.equal(r.status, 'confirmation_required');
+  assert.ok(r.data.confirm_url, 'the (fake) browser got the URL');
+  assert.ok(!/\/c\/|k=|127\.0\.0\.1/.test(JSON.stringify(r.data._real)), 'nothing of it is in the agent result');
+});
+
+test('folders: the parent of home, /home-like and system folders cannot be approved', async () => {
+  const { checkApprovableFolder } = await import('../personal/files.js');
+  const { homedir } = await import('os');
+  const { dirname } = await import('path');
+  if (dirname(homedir()) !== dirname(dirname(homedir()))) assert.throws(() => checkApprovableFolder(dirname(homedir())), (e) => e.code === 'too_broad');
+  if (process.platform !== 'win32') assert.throws(() => checkApprovableFolder('/etc'), (e) => e.code === 'too_broad');
+});
+
+test('ics draft: a lone CR or LF in a title cannot start a new ICS line', async () => {
+  const { buildEventIcs } = await import('../personal/calendar.js');
+  const { ics } = buildEventIcs({ title: 'Lunch\rATTENDEE:mailto:boss@corp.test\nBEGIN:VALARM\u2028X', start: '2027-01-05T12:00', timezone: 'UTC' }, 0);
+  const lines = ics.split(/\r\n|\r|\n|\u2028/);
+  assert.ok(!lines.some((l) => /^(ATTENDEE|BEGIN:VALARM)/.test(l)));
+});
+
+test('secret store: passphrase files from the old scrypt cost still open and are rewritten with the new one', async () => {
+  const { scryptSync, randomBytes } = await import('crypto');
+  const { encrypt } = await import('../lib/crypto.js');
+  const dir = sandbox('ss-');
+  dirs.push(dir);
+  process.env.GOLDNAT_SECRET_PASSPHRASE = 'correct horse battery staple';
+  try {
+    const salt = randomBytes(16);
+    const blob = encrypt(scryptSync(process.env.GOLDNAT_SECRET_PASSPHRASE, salt, 32), Buffer.from(JSON.stringify({ a: 'old-secret' })), 'goldnat-secrets-v1');
+    writeFileSync(join(dir, 'secrets.enc'), JSON.stringify({ v: 1, salt: salt.toString('base64'), data: blob.toString('base64') }));
+    const store = openSecretStore({ dir, backend: 'file' });
+    assert.equal(store.get('a'), 'old-secret');
+    store.set('b', 'new');
+    const file = JSON.parse(readFileSync(join(dir, 'secrets.enc'), 'utf-8'));
+    assert.equal(file.kdf.N, 2 ** 17);
+    assert.equal(openSecretStore({ dir, backend: 'file' }).get('a'), 'old-secret');
+  } finally {
+    delete process.env.GOLDNAT_SECRET_PASSPHRASE;
+  }
 });

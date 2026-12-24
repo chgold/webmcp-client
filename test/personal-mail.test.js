@@ -100,11 +100,17 @@ test('private mailbox: counts only, no subjects, senders or bodies', async () =>
   const list = await ctx.call('local_mail_listRecent', {});
   assert.equal(list.data.total, TOTAL);
   assert.deepEqual(list.data.messages, []);
+  // no per-query count (a count would be a content oracle)
   const s = await ctx.call('local_mail_search', { from: 'dana@example.test' });
-  assert.equal(s.data.matched, 1);
+  const miss = await ctx.call('local_mail_search', { from: 'nobody@nowhere.test' });
+  assert.equal(s.data.matched, null);
+  assert.deepEqual(s.data, miss.data);
   assert.deepEqual(s.data.messages, []);
   const r = await ctx.call('local_mail_read', { uid: 1 });
+  const r2 = await ctx.call('local_mail_read', { uid: 99999 });
   assert.equal(r.data._content, null);
+  assert.ok(!('size' in r.data) && !('date' in r.data));
+  assert.deepEqual({ ...r.data, uid: 0 }, { ...r2.data, uid: 0 }, 'existing and missing messages answer the same');
 });
 
 test('draft: needs approval of the full text, lands in Drafts with \\Draft, nothing sent', async () => {

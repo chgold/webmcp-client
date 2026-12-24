@@ -3,7 +3,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'child_process';
-import { writeFileSync } from 'fs';
+import { writeFileSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { startClient } from './harness.js';
@@ -18,8 +18,12 @@ test('personal server over stdio: tools listed, write gated, user CLI adds a fol
   const data = join(home, '.goldnat');
   const docs = sandbox('stdio-docs-');
   dirs.push(home, docs);
+  // a stand-in "browser" program: records the page URL it was asked to open
+  const browserLog = join(home, 'browser.log');
+  const browserScript = join(home, 'browser.mjs');
+  writeFileSync(browserScript, `import { appendFileSync } from 'fs';\nappendFileSync(${JSON.stringify(browserLog)}, process.argv[2] + '\\n');\n`);
   writeFileSync(join(docs, 'hello.txt'), 'שלום');
-  const env = { ...process.env, GOLDNAT_PERSONAL_DIR: data, GOLDNAT_SECRET_BACKEND: 'file', GOLDNAT_CONFIRM_URL_IN_RESULT: '1', HOME: home, USERPROFILE: home };
+  const env = { ...process.env, GOLDNAT_PERSONAL_DIR: data, GOLDNAT_SECRET_BACKEND: 'file', GOLDNAT_BROWSER: JSON.stringify([process.execPath, browserScript]), HOME: home, USERPROFILE: home };
   execFileSync(process.execPath, [ENTRY, '--personal', 'add-folder', docs], { env });
   for (const [k, v] of Object.entries(env)) process.env[k] = v;
   const h = await startClient({ args: ['--personal'], home });
@@ -37,7 +41,9 @@ test('personal server over stdio: tools listed, write gated, user CLI adds a fol
     const first = await h.callTool('local_tasks_add', { title: 'call the accountant' });
     const req = JSON.parse(first.content[0].text);
     assert.equal(req.status, 'confirmation_required');
-    assert.equal((await decideInBrowser(req.confirm_url)).status, 200);
+    assert.ok(!JSON.stringify(first).includes('/c/'), 'the page URL never reaches the agent');
+    const url = readFileSync(browserLog, 'utf8').trim().split(/\r?\n/).pop();
+    assert.equal((await decideInBrowser(url)).status, 200);
     const done = await h.callTool('local_tasks_add', { title: 'call the accountant', confirmation_id: req.confirmation_id });
     assert.equal(JSON.parse(done.content[0].text).status, 'ok');
   } finally {

@@ -37,15 +37,38 @@ export class FakeClock {
   }
 }
 
-export async function newContext({ clock = new FakeClock(), extraTools } = {}) {
-  const dir = sandbox('ctx-');
-  const secrets = openSecretStore({ dir, backend: 'memory' });
+// Plays the user's browser: the product opens the confirmation page in a
+// browser and never returns its URL to the agent. Tests capture what the
+// browser was given, keyed by confirmation id.
+export const browserOpened = new Map();
+export function fakeBrowser(url) {
+  const id = new URL(url).pathname.split('/')[2];
+  browserOpened.set(id, url);
+  return Promise.resolve(true);
+}
+
+// Test-only view: adds the URL the browser received as data.confirm_url so the
+// test can play the user. The real result (data without confirm_url) is kept
+// in data._real for assertions that nothing leaks.
+export function withBrowserView(ctx) {
+  const call = ctx.call.bind(ctx);
+  ctx.call = async (name, args) => {
+    const r = await call(name, args);
+    if (r.status === 'confirmation_required') r.data = { ...r.data, _real: { ...r.data }, confirm_url: browserOpened.get(r.data.confirmation_id) };
+    return r;
+  };
+  ctx.callRaw = call;
+  return ctx;
+}
+
+export async function newContext({ clock = new FakeClock(), extraTools, dir = sandbox('ctx-'), secrets = null, openBrowser = fakeBrowser } = {}) {
+  secrets ||= openSecretStore({ dir, backend: 'memory' });
   const ctx = await PersonalContext.open({
     dir, secrets, now: clock.now,
-    confirmOptions: { urlInResult: true },
+    confirmOptions: { openBrowser },
     extraTools: extraTools ?? [...mailTools(), ...calendarTools()],
   });
-  return { ctx, dir, secrets, clock };
+  return { ctx: withBrowserView(ctx), dir, secrets, clock };
 }
 
 function httpReq(url, { method = 'GET', headers = {}, body = null } = {}) {

@@ -7,14 +7,43 @@ import { wrapUntrusted } from './untrusted.js';
 const MAX_EVENTS = 500;
 const MAX_RANGE_DAYS = 400;
 const DAY = 86400000;
+// Work caps per listEvents call (a hostile .ics must not freeze the process).
+export const ICS_LIMITS = { maxParsedEvents: 5000, maxConversions: 200000, maxStepsPerEvent: 5000 };
+
+class Budget {
+  constructor(n = ICS_LIMITS.maxConversions) {
+    this.left = n;
+    this.exhausted = false;
+  }
+  take() {
+    if (--this.left < 0) {
+      this.exhausted = true;
+      return false;
+    }
+    return true;
+  }
+}
 
 export function userTimeZone() {
   return process.env.GOLDNAT_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
 
+// One formatter per time zone (building one is the expensive part).
+const FORMATTERS = new Map();
+function formatter(tz) {
+  let f = FORMATTERS.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (FORMATTERS.size > 50) FORMATTERS.clear();
+    FORMATTERS.set(tz, f);
+  }
+  return f;
+}
+
 function parts(t, tz) {
-  return Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    .formatToParts(new Date(t)).filter((x) => x.type !== 'literal').map((x) => [x.type, x.value]));
+  const out = {};
+  for (const x of formatter(tz).formatToParts(new Date(t))) if (x.type !== 'literal') out[x.type] = x.value;
+  return out;
 }
 
 // Offset (ms) of `tz` at the UTC instant `t`.
@@ -80,11 +109,17 @@ function parseDuration(v) {
   return m[1] === '-' ? -ms : ms;
 }
 
-export function parseIcs(text, defaultTz = userTimeZone()) {
+export function parseIcs(text, defaultTz = userTimeZone(), { onTruncate = () => {} } = {}) {
   const events = [];
   let cur = null;
   for (const line of unfold(text)) {
-    if (line === 'BEGIN:VEVENT') cur = { exdates: [] };
+    if (line === 'BEGIN:VEVENT') {
+      if (events.length >= ICS_LIMITS.maxParsedEvents) {
+        onTruncate();
+        break;
+      }
+      cur = { exdates: [] };
+    }
     else if (line === 'END:VEVENT' && cur) {
       if (cur.start) events.push(cur);
       cur = null;
@@ -100,7 +135,7 @@ export function parseIcs(text, defaultTz = userTimeZone()) {
         else if (p.name === 'UID') cur.uid = p.value;
         else if (p.name === 'RRULE') cur.rrule = Object.fromEntries(p.value.split(';').map((x) => x.split('=')).map(([k, v]) => [k.toUpperCase(), v]));
         else if (p.name === 'EXDATE') {
-          for (const v of p.value.split(',')) {
+          for (const v of p.value.split(',').slice(0, 500)) {
             const dt = parseDate({ ...p, value: v }, defaultTz);
             cur.exdates.push(fieldsToUtc(dt.fields, dt.tz));
           }
@@ -120,25 +155,54 @@ function addDays(f, n) {
   return { ...f, y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate() };
 }
 
-// Occurrence start fields (wall clock in the event's own zone), in order.
-function* occurrences(ev) {
+const naive = (f) => Date.UTC(f.y, f.mo - 1, f.d, f.h, f.mi, f.s);
+
+// Occurrence start fields (wall clock in the event's own zone), in order,
+// starting near `fromUtc`: whole periods before the window are skipped by
+// arithmetic (their number still counts toward COUNT), so an event that
+// started in 1900 costs the same as one that started last week.
+function* occurrences(ev, fromUtc = -Infinity, budget = new Budget()) {
   const r = ev.rrule;
   const f0 = ev.start.fields;
   if (!r) {
     yield f0;
     return;
   }
-  const interval = Math.max(1, Number(r.INTERVAL) || 1);
+  const interval = Math.min(Math.max(1, Number(r.INTERVAL) || 1), 10000);
   const count = r.COUNT ? Number(r.COUNT) : Infinity;
   let until = Infinity;
   if (r.UNTIL) {
     const u = parseDate({ value: r.UNTIL, params: {} }, ev.start.tz);
     until = fieldsToUtc(u.allDay ? { ...u.fields, h: 23, mi: 59, s: 59 } : u.fields, u.tz);
   }
-  const byDay = r.BYDAY ? r.BYDAY.split(',').map((d) => WEEKDAYS.indexOf(d.slice(-2))).filter((d) => d >= 0) : null;
+  const byDay = r.BYDAY ? [...new Set(r.BYDAY.split(',').map((d) => WEEKDAYS.indexOf(d.slice(-2))).filter((d) => d >= 0))] : null;
   const first = fieldsToUtc(f0, ev.start.tz);
+  // naive wall-clock ms differ from UTC by < 1 day; keep 2 periods of margin
+  const target = fromUtc - 2 * DAY;
+  let i0 = 0;
   let n = 0;
-  for (let i = 0; i < 5000 && n < count; i++) {
+  if (Number.isFinite(target) && target > naive(f0)) {
+    if (r.FREQ === 'DAILY' || r.FREQ === 'WEEKLY' || r.FREQ === 'YEARLY') {
+      const period = r.FREQ === 'DAILY' ? interval * DAY : r.FREQ === 'WEEKLY' ? 7 * interval * DAY : 366 * interval * DAY;
+      i0 = Math.max(0, Math.floor((target - naive(f0)) / period) - 1);
+      if (r.FREQ === 'WEEKLY' && byDay && i0 > 0) {
+        const wd = new Date(Date.UTC(f0.y, f0.mo - 1, f0.d)).getUTCDay();
+        const inFirstWeek = byDay.filter((b) => (b - wd + 7) % 7 >= 0).length;
+        n = inFirstWeek + (i0 - 1) * byDay.length;
+      } else n = i0;
+    } else if (r.FREQ === 'MONTHLY') {
+      // months are cheap to count without time-zone work
+      for (let i = 0; i < 120000; i++) {
+        const t = new Date(Date.UTC(f0.y, f0.mo - 1 + (i + 1) * interval, 1));
+        if (t.getTime() >= target) break;
+        const c = new Date(Date.UTC(f0.y, f0.mo - 1 + i * interval, f0.d));
+        if (c.getUTCDate() === f0.d) n++;
+        i0 = i + 1;
+      }
+    }
+    if (n >= count) return;
+  }
+  for (let i = i0, steps = 0; steps < ICS_LIMITS.maxStepsPerEvent && n < count; i++, steps++) {
     let candidates;
     if (r.FREQ === 'DAILY') candidates = [addDays(f0, i * interval)];
     else if (r.FREQ === 'WEEKLY') {
@@ -159,6 +223,7 @@ function* occurrences(ev) {
     }
     for (const c of candidates) {
       if (n >= count) return;
+      if (!budget.take()) return;
       const utc = fieldsToUtc(c, ev.start.tz);
       if (utc < first) continue;
       if (utc > until) return;
@@ -168,12 +233,13 @@ function* occurrences(ev) {
   }
 }
 
-export function expandEvents(events, fromUtc, toUtcMs, tz = userTimeZone()) {
+export function expandEvents(events, fromUtc, toUtcMs, tz = userTimeZone(), budget = new Budget()) {
   const out = [];
   for (const ev of events) {
+    if (!budget.take()) break;
     const start0 = fieldsToUtc(ev.start.fields, ev.start.tz);
     const length = ev.end ? fieldsToUtc(ev.end.fields, ev.end.tz) - start0 : ev.duration || (ev.start.allDay ? DAY : 0);
-    for (const f of occurrences(ev)) {
+    for (const f of occurrences(ev, fromUtc - Math.max(0, Math.min(length, 366 * DAY)), budget)) {
       const s = fieldsToUtc(f, ev.start.tz);
       if (s >= toUtcMs) break;
       if (s + Math.max(length, 1) <= fromUtc || ev.exdates.includes(s)) continue;
@@ -194,8 +260,12 @@ export function expandEvents(events, fromUtc, toUtcMs, tz = userTimeZone()) {
   return out.sort((a, b) => a.start_utc.localeCompare(b.start_utc));
 }
 
+// Every line break form (CRLF, lone CR, lone LF, U+2028/9) becomes an escaped
+// \n and other control characters are dropped, so a title cannot start a new
+// ICS line (ATTENDEE, VALARM, ...).
 function icsEscape(s) {
-  return String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  return String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
+    .replace(/\r\n|\r|\n|\u2028|\u2029/g, '\\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
 }
 
 function badArgs(message) {
@@ -254,10 +324,12 @@ export function calendarTools() {
       run: (a, ctx) => {
         const [fromUtc, toUtcMs, tz] = dayRange(a.from, a.to);
         const target = ctx.files.resolve(a.path, a.folder_id ?? null);
-        const text = ctx.files.readBytes(target.real, 10 * 1024 * 1024).buf.toString('utf-8');
-        const events = expandEvents(parseIcs(text), fromUtc, toUtcMs, tz);
-        if (target.root.mode === 'private') return { time_zone: tz, events: [], event_count: events.length, note: 'private calendar: only counts leave this device', _count: events.length };
-        return { time_zone: tz, from: a.from, to: a.to || a.from, events, _count: events.length };
+        if (target.private) throw Object.assign(new Error('private folder: nothing about this calendar leaves this device'), { code: 'private' });
+        const text = ctx.files.readBytes(target, 10 * 1024 * 1024).buf.toString('utf-8');
+        let truncated = false;
+        const budget = new Budget();
+        const events = expandEvents(parseIcs(text, undefined, { onTruncate: () => { truncated = true; } }), fromUtc, toUtcMs, tz, budget);
+        return { time_zone: tz, from: a.from, to: a.to || a.from, events, ...(truncated || budget.exhausted ? { truncated: true, note: 'the calendar file is too large or too complex; only part of it was read' } : {}), _count: events.length };
       },
     },
     {

@@ -30,6 +30,12 @@ export function parseTarget(target) {
 
 export const passwordAccount = (consentId) => `mail:${consentId}`;
 
+export function isLoopback(host) {
+  return /^(127\.\d+\.\d+\.\d+|::1|\[::1\]|localhost)$/i.test(String(host || ''));
+}
+
+const PRIVATE_NOTE = 'private mailbox: only the folder totals leave this device; no per-search counts, senders, subjects or bodies';
+
 // ---------- minimal MIME reading (text only; attachments listed, never opened) ----------
 function qpBytes(s) {
   const out = [];
@@ -145,8 +151,13 @@ export class MailAccess {
   async withClient(account, fn) {
     const pass = this.ctx.secrets.get(passwordAccount(account.account_id));
     if (!pass) throw err('consent_required', 'the mailbox password is missing from the keychain; connect the mailbox again');
+    // Without implicit TLS, STARTTLS is REQUIRED (imapflow doSTARTTLS: true
+    // fails when the server does not offer it), so a man in the middle cannot
+    // strip it and read the password. Plain IMAP only to this computer.
+    const loopback = isLoopback(account.host);
     const client = this.clientFactory({
       host: account.host, port: account.port, secure: account.secure,
+      ...(account.secure || loopback ? {} : { doSTARTTLS: true }),
       auth: { user: account.user, pass },
       logger: false,
       socketTimeout: 30000,
@@ -185,7 +196,7 @@ export class MailAccess {
       const box = await client.mailboxOpen(folder, { readOnly: true });
       const total = box.exists;
       const base = { account_id: account.account_id, folder, total, unseen: status.unseen ?? null };
-      if (account.mode === 'private') return { ...base, messages: [], note: 'private mailbox: only counts leave this device', _count: 0 };
+      if (account.mode === 'private') return { ...base, messages: [], note: PRIVATE_NOTE, _count: 1 };
       const messages = [];
       if (total > 0) {
         for await (const msg of client.fetch(`${Math.max(1, total - n + 1)}:*`, { uid: true, envelope: true, internalDate: true, size: true, flags: true })) messages.push(this.envelope(msg));
@@ -206,11 +217,12 @@ export class MailAccess {
       criteria.since = new Date(`${since}T00:00:00Z`);
     }
     if (!Object.keys(criteria).length) throw err('bad_args', 'give query, from or since');
+    // no per-query count for a private mailbox: it would be a content oracle
+    if (account.mode === 'private') return { account_id: account.account_id, folder, matched: null, messages: [], note: PRIVATE_NOTE, _count: 1 };
     return this.withClient(account, async (client) => {
       await client.mailboxOpen(folder, { readOnly: true });
       const uids = (await client.search(criteria, { uid: true })) || [];
       const base = { account_id: account.account_id, folder, matched: uids.length };
-      if (account.mode === 'private') return { ...base, messages: [], note: 'private mailbox: only counts leave this device', _count: 0 };
       const pick = uids.slice(-n);
       const messages = [];
       if (pick.length) for await (const msg of client.fetch(pick.join(','), { uid: true, envelope: true, internalDate: true, size: true, flags: true }, { uid: true })) messages.push(this.envelope(msg));
@@ -221,12 +233,12 @@ export class MailAccess {
 
   async read({ account_id = null, folder = 'INBOX', uid }) {
     const account = this.account(account_id);
+    if (account.mode === 'private') return { account_id: account.account_id, folder, uid: Number(uid), private: true, _content: null, note: PRIVATE_NOTE, _count: 1 };
     return this.withClient(account, async (client) => {
       await client.mailboxOpen(folder, { readOnly: true });
       const msg = await client.fetchOne(String(uid), { uid: true, envelope: true, internalDate: true, size: true, source: true }, { uid: true });
       if (!msg) throw err('not_found', 'message not found');
       const meta = { account_id: account.account_id, folder, uid: msg.uid, date: msg.internalDate ? new Date(msg.internalDate).toISOString() : null, size: msg.size };
-      if (account.mode === 'private') return { ...meta, private: true, _content: null, note: 'private mailbox: content stays on this device', _count: 1 };
       if (msg.size > MAX_SOURCE_BYTES) throw err('too_large', `message is ${msg.size} bytes; the limit is ${MAX_SOURCE_BYTES}`);
       const mime = readMime(msg.source.toString('latin1'));
       const text = (mime.text || '').slice(0, MAX_BODY_CHARS);

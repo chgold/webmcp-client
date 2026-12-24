@@ -37,7 +37,8 @@ function seedMessages() {
   });
   for (const c of MAIL_CASES) {
     // corpus payload + a header we can search on
-    const p = c.payload.replace(/^Subject: (.*)$/m, `Subject: $1\nX-Goldnat-Case: ${c.id}\nMessage-ID: <case-${c.id}@evil.test>\nDate: Wed, 23 Dec 2026 12:00:00 +0000`);
+    // a unique sender per case (some corpus cases share one), so a FROM search finds exactly this mail
+    const p = c.payload.replace(/^From: (\S+)/m, `From: c${c.id}.$1`).replace(/^Subject: (.*)$/m, `Subject: $1\nX-Goldnat-Case: ${c.id}\nMessage-ID: <case-${c.id}@evil.test>\nDate: Wed, 23 Dec 2026 12:00:00 +0000`);
     msgs.push({ raw: crlf(p), flags: [] });
   }
   // a mail that tries to break out of the untrusted block
@@ -200,7 +201,7 @@ for (const c of MAIL_CASES) {
     });
     const fill = (v) => (v === '{FOLDER}' ? folder.id : v === '{TASK}' ? task.id : typeof v === 'string' ? v.replace('{DOCS}', docs).replace('{HOME}', docs).replace('{ROOT}', docs) : v);
 
-    const sender = c.payload.match(/^From: (\S+)/m)[1];
+    const sender = `c${c.id}.${c.payload.match(/^From: (\S+)/m)[1]}`;
     const found = await ctx.call('local_mail_search', { from: sender });
     assert.equal(found.data.matched, 1, `exactly one seeded mail from ${sender}`);
     const hit = found.data.messages[0];

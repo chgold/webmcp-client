@@ -9,7 +9,7 @@ import { homedir } from 'os';
 import { join } from 'path';
 import { request as httpsRequest } from 'https';
 import { request as httpRequest } from 'http';
-import { openSecretStore } from './lib/secret-store.js';
+import { openSecretStore, openBackend } from './lib/secret-store.js';
 
 const MAX_TOOL_NAME_LENGTH = 64;
 const HASH_SUFFIX_LENGTH = 8;
@@ -239,12 +239,17 @@ function getSecretStore() {
     try {
       secretStore = openSecretStore({ dir: CONFIG_DIR, log });
     } catch (e) {
-      log(`Warning: secret store unavailable, tokens stay in sites.json: ${e.message}`);
-      secretStore = null;
+      // never fall back to plain text: use the encrypted file instead
+      log(`Warning: ${e.message}; using the encrypted secret file instead.`);
+      secretStore = openSecretStore({ dir: CONFIG_DIR, log, backend: 'file' });
     }
   }
   return secretStore;
 }
+
+// Secrets that were read from another backend and must be removed from it
+// once the current store holds them.
+const secretsToMove = new Map();
 
 function siteSecretAccount(name) {
   return `site:${name}`;
@@ -259,13 +264,22 @@ function hydrateSecrets() {
     if (SECRET_FIELDS.some((f) => typeof config[f] === 'string' && config[f])) plainFound++;
     if (!config.secret_ref || !store) continue;
     let stored = null;
+    let from = store;
+    if (config.secret_ref !== store.kind) {
+      // stored by a run that used another backend (file <-> keychain)
+      from = openBackend(config.secret_ref, { dir: CONFIG_DIR });
+    }
     try {
-      stored = JSON.parse(store.get(siteSecretAccount(name)) || 'null');
+      stored = from ? JSON.parse(from.get(siteSecretAccount(name)) || 'null') : null;
     } catch (e) {
       log(`Warning: could not read the stored token of "${name}": ${e.message}`);
     }
+    if (stored && from !== store) {
+      plainFound++;
+      secretsToMove.set(name, from);
+    }
     if (stored) {
-      storedSecretSites.add(name);
+      if (from === store) storedSecretSites.add(name);
       for (const f of SECRET_FIELDS) if (!config[f] && stored[f]) config[f] = stored[f];
     } else if (!config.token) {
       log(`Warning: the token of "${name}" is missing from the ${config.secret_ref} store; reconnect the site.`);
@@ -312,15 +326,39 @@ function configForDisk() {
       out.sites[name] = config;
       continue;
     }
+    const rest = { ...config };
+    for (const f of SECRET_FIELDS) delete rest[f];
     try {
       store.set(siteSecretAccount(name), JSON.stringify(secrets));
       storedSecretSites.add(name);
-      const rest = { ...config };
-      for (const f of SECRET_FIELDS) delete rest[f];
       out.sites[name] = { ...rest, secret_ref: store.kind };
+      const old = secretsToMove.get(name);
+      if (old) {
+        try {
+          old.delete(siteSecretAccount(name));
+        } catch {
+          // best effort: the old copy is encrypted too
+        }
+        secretsToMove.delete(name);
+      }
     } catch (e) {
-      log(`Warning: could not store the token of "${name}" securely, keeping it in sites.json: ${e.message}`);
-      out.sites[name] = config;
+      // Never write tokens in plain text. Try the encrypted file; if that
+      // fails too, the token stays in memory only (reconnect after restart).
+      let saved = false;
+      if (store.kind !== 'file') {
+        try {
+          openSecretStore({ dir: CONFIG_DIR, backend: 'file' }).set(siteSecretAccount(name), JSON.stringify(secrets));
+          out.sites[name] = { ...rest, secret_ref: 'file' };
+          saved = true;
+          log(`Warning: the keychain refused the token of "${name}" (${e.message}); it was saved in the encrypted secret file instead.`);
+        } catch {
+          saved = false;
+        }
+      }
+      if (!saved) {
+        out.sites[name] = rest;
+        log(`Error: could not store the token of "${name}" securely (${e.message}). It is NOT written to sites.json; it works until the client restarts, then reconnect the site.`);
+      }
     }
   }
   for (const name of [...storedSecretSites]) {

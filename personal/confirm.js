@@ -9,15 +9,20 @@
 //      `confirmation_id`; it runs once. Changed args, a second use, a
 //      rejection or 15 minutes passing all refuse.
 //
-// By default the page is opened in the user's browser by this process, so the
-// page key never passes through the model. Only when no browser can be opened
-// (or GOLDNAT_CONFIRM_URL_IN_RESULT=1, used by tests) is the URL returned.
+// The page is opened in the user's browser by this process. The page URL (with
+// its key) is NEVER returned to the agent: an agent that can make local HTTP
+// requests (curl, a fetch tool) could otherwise open the page itself and
+// approve. If no browser can be opened, the write is refused
+// (confirmation_unavailable) instead of falling back to a URL in the result.
+// Open requests are capped (approval fatigue / tab spam).
 import { createServer } from 'http';
 import { randomBytes } from 'crypto';
 import { spawn } from 'child_process';
 import { sha256Hex, canonicalJson, safeEqual } from '../lib/crypto.js';
 
 export const CONFIRM_TTL_MS = 15 * 60 * 1000;
+export const MAX_OPEN_CONFIRMATIONS = 3;
+export const MAX_CONFIRMATIONS_PER_HOUR = 20;
 // Arguments that are never part of the binding and never count as approval.
 const CONTROL_ARGS = ['confirmation_id', 'confirm', 'confirmed', 'approved', 'user_confirmed', 'force'];
 
@@ -40,11 +45,11 @@ function token() {
 }
 
 export class ConfirmationManager {
-  constructor({ now = () => Date.now(), openBrowser = defaultOpenBrowser, urlInResult = process.env.GOLDNAT_CONFIRM_URL_IN_RESULT === '1', onDecision = () => {} } = {}) {
+  constructor({ now = () => Date.now(), openBrowser = defaultOpenBrowser, onDecision = () => {} } = {}) {
     this.pending = new Map();
+    this.requested = [];
     this.now = now;
     this.openBrowser = openBrowser;
-    this.urlInResult = urlInResult;
     this.onDecision = onDecision;
     this.server = null;
     this.port = null;
@@ -69,6 +74,13 @@ export class ConfirmationManager {
   async request(tool, args, summary) {
     await this.ensureServer();
     this.expireOld();
+    const t = this.now();
+    this.requested = this.requested.filter((x) => t - x < 3600000);
+    const open = [...this.pending.values()].filter((e) => !e.decision && t <= e.expiresAt).length;
+    if (open >= MAX_OPEN_CONFIRMATIONS || this.requested.length >= MAX_CONFIRMATIONS_PER_HOUR) {
+      throw Object.assign(new Error(`too many approval requests (at most ${MAX_OPEN_CONFIRMATIONS} open, ${MAX_CONFIRMATIONS_PER_HOUR} per hour); wait for the user to decide the open ones`), { code: 'too_many_confirmations' });
+    }
+    this.requested.push(t);
     const id = token();
     const entry = {
       id, tool, hash: argsHash(tool, args), summary,
@@ -78,17 +90,18 @@ export class ConfirmationManager {
     };
     this.pending.set(id, entry);
     const url = `${this.origin()}/c/${id}?k=${entry.pageKey}`;
-    let opened = false;
-    if (!this.urlInResult) opened = await this.openBrowser(url).catch(() => false);
+    const opened = await Promise.resolve(this.openBrowser(url)).catch(() => false);
+    if (!opened) {
+      this.pending.delete(id);
+      throw Object.assign(new Error('no browser could be opened on this computer, so the user cannot approve this action here; it was not done. The user can run the same request where a browser is available.'), { code: 'confirmation_unavailable' });
+    }
     return {
       status: 'confirmation_required',
       confirmation_id: id,
       tool,
-      summary: summary.title,
+      summary: summary.agentTitle ?? summary.title,
       expires_at: new Date(entry.expiresAt).toISOString(),
-      ...(opened
-        ? { message: 'A confirmation page opened in the browser on this computer. Ask the user to review and approve it there, then call the same tool again with exactly the same arguments plus confirmation_id.' }
-        : { confirm_url: url, message: 'Ask the user to open confirm_url on this computer, review and approve, then call the same tool again with exactly the same arguments plus confirmation_id. You cannot approve on the user\'s behalf.' }),
+      message: 'A confirmation page opened in the browser on this computer. Ask the user to review and approve it there, then call the same tool again with exactly the same arguments plus confirmation_id. You cannot approve on the user\'s behalf.',
     };
   }
 
@@ -196,8 +209,21 @@ ${form('approve', 'אישור · Approve', '#1a7f37')}${form('reject', 'דחיי
 // opener started and did not fail within 1.5 s.
 export function defaultOpenBrowser(url) {
   if (process.env.GOLDNAT_CONFIRM_OPEN === '0') return Promise.resolve(false);
+  // GOLDNAT_BROWSER: a program (no shell) that opens the URL, or a JSON array
+  // [program, ...args]; set by the user in the MCP client's config, never by
+  // the agent.
+  let custom = null;
+  if (process.env.GOLDNAT_BROWSER) {
+    try {
+      const v = process.env.GOLDNAT_BROWSER.trim().startsWith('[') ? JSON.parse(process.env.GOLDNAT_BROWSER) : [process.env.GOLDNAT_BROWSER];
+      custom = [String(v[0]), [...v.slice(1).map(String), url]];
+    } catch {
+      return Promise.resolve(false);
+    }
+  }
   const [cmd, args] =
-    process.platform === 'darwin' ? ['open', [url]]
+    custom ? custom
+      : process.platform === 'darwin' ? ['open', [url]]
       : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
         : ['xdg-open', [url]];
   return new Promise((resolve) => {

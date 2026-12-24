@@ -4,7 +4,8 @@
 //
 // CLI for the user (no AI involved, so no confirmation page):
 //   goldnat-client --personal add-folder <path> [--output] [--private]
-//   goldnat-client --personal add-mail --user me@gmail.com [--host H] [--port 993] [--no-tls] [--private]
+//   goldnat-client --personal add-mail --user me@gmail.com [--host H] [--port 993] [--starttls] [--private]
+//       (--starttls: port 143 with STARTTLS required; plain IMAP is allowed only to 127.0.0.1)
 //       (password: GOLDNAT_MAIL_PASSWORD or one line on stdin; never argv)
 //   goldnat-client --personal folders | export | verify
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -57,7 +58,8 @@ async function addMail(ctx, argv) {
   const known = KNOWN_HOSTS[user.split('@')[1].toLowerCase()] || {};
   const host = flag(argv, '--host') || known.host;
   if (!host) throw new Error('--host is required for this mail domain');
-  const secure = !argv.includes('--no-tls');
+  // --no-tls is the old name of --starttls: TLS is never optional off this computer.
+  const secure = !argv.includes('--starttls') && !argv.includes('--no-tls');
   const port = Number(flag(argv, '--port') || (secure ? 993 : 143));
   const pass = await readPassword();
   if (!pass) throw new Error('no password given');
@@ -94,7 +96,7 @@ async function runCli(argv) {
       console.log(JSON.stringify(v, null, 2));
       process.exitCode = v.ok ? 0 : 1;
     } else {
-      console.error('usage: goldnat-client --personal [add-folder <path> [--output] [--private] | add-mail --user ADDRESS [--host H] [--port N] [--no-tls] [--private] | folders | export | verify]');
+      console.error('usage: goldnat-client --personal [add-folder <path> [--output] [--private] | add-mail --user ADDRESS [--host H] [--port N] [--starttls] [--private] | folders | export | verify]');
       process.exitCode = 2;
     }
   } finally {
