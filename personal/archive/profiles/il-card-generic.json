@@ -1,0 +1,20 @@
+{
+  "id": "il-card-generic",
+  "label": "פירוט כרטיס אשראי ישראלי (מיפוי כללי) · Israeli credit card statement, generic",
+  "source": "card",
+  "note": "Generic header aliases seen in Israeli card statements. Confirm against a real export of each card company; edit or copy this file for a new layout.",
+  "columns": {
+    "date": ["תאריך עסקה", "תאריך רכישה", "תאריך", "transaction date"],
+    "charge_date": ["תאריך חיוב", "מועד חיוב", "charge date"],
+    "description": ["שם בית העסק", "שם בית עסק", "בית עסק", "merchant"],
+    "category": ["ענף", "קטגוריה", "category"],
+    "amount": ["סכום חיוב", "סכום החיוב", "סכום חיוב בש\"ח", "charged amount"],
+    "orig_amount": ["סכום עסקה", "סכום העסקה", "סכום עסקה מקורי", "amount"],
+    "currency": ["מטבע", "מטבע עסקה", "currency"],
+    "notes": ["הערות", "פירוט נוסף", "notes"],
+    "card": ["4 ספרות אחרונות", "כרטיס", "card"]
+  },
+  "date_order": "DMY",
+  "currency": "ILS",
+  "amount_sign": "positive_is_expense"
+}

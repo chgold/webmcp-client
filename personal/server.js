@@ -7,6 +7,8 @@
 //   goldnat-client --personal add-mail --user me@gmail.com [--host H] [--port 993] [--starttls] [--private]
 //       (--starttls: port 143 with STARTTLS required; plain IMAP is allowed only to 127.0.0.1)
 //       (password: GOLDNAT_MAIL_PASSWORD or one line on stdin; never argv)
+//   goldnat-client --personal archive import <files or folders...> --me me@example.com
+//   goldnat-client --personal archive index-meaning | stats | search <words>
 //   goldnat-client --personal folders | export | verify | audit-ack
 //       (audit-ack: after verify reported that the action log no longer matches
 //        the head kept in the keychain, the user acknowledges it; until then
@@ -21,6 +23,8 @@ import { PersonalContext, toMcpResult } from './tools.js';
 import { checkApprovableFolder } from './files.js';
 import { mailTools, mailboxTarget, passwordAccount, KNOWN_HOSTS, MailAccess } from './mail.js';
 import { calendarTools } from './calendar.js';
+import { archiveTools, archiveExists } from './archive/index.js';
+import { runArchiveCli } from './archive/cli.js';
 
 export const VERSION = '0.1.0-phase0';
 
@@ -36,7 +40,10 @@ export async function openContext(options = {}) {
   const dir = options.dir || personalDir();
   const secrets = options.secrets || openSecretStore({ dir, log });
   if (!secrets) throw new Error('the personal module needs a secret store (GOLDNAT_SECRET_BACKEND=plain is not supported here)');
-  return PersonalContext.open({ dir, secrets, extraTools: [...mailTools(), ...calendarTools()], ...options });
+  // the archive tools appear only after the user built an archive (CLI
+  // "archive import"), so nothing changes for anyone who did not
+  const archive = archiveExists(dir) ? archiveTools() : [];
+  return PersonalContext.open({ dir, secrets, extraTools: [...mailTools(), ...calendarTools(), ...archive], ...options });
 }
 
 function flag(argv, name) {
@@ -92,6 +99,10 @@ async function addMail(ctx, argv) {
 
 async function runCli(argv) {
   const cmd = argv[0];
+  if (cmd === 'archive') {
+    const dir = personalDir();
+    return runArchiveCli(argv.slice(1), { dir, secrets: openSecretStore({ dir, log }) });
+  }
   const ctx = await openContext();
   try {
     if (cmd === 'add-folder') {

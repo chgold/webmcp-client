@@ -1,0 +1,18 @@
+{
+  "id": "il-bank-generic",
+  "label": "עו\"ש בנק ישראלי (מיפוי כללי) · Israeli bank current account, generic",
+  "source": "bank",
+  "note": "Generic header aliases seen in Israeli bank exports. Confirm against a real export of each bank before relying on it; edit or copy this file for a new layout.",
+  "columns": {
+    "date": ["תאריך", "תאריך פעולה", "תאריך רישום", "date"],
+    "value_date": ["תאריך ערך", "value date"],
+    "description": ["תיאור", "תאור", "הפעולה", "סוג פעולה", "פרטים", "description"],
+    "details": ["פרטים נוספים", "לטובת", "עבור", "details"],
+    "ref": ["אסמכתא", "אסמכתה", "reference"],
+    "debit": ["חובה", "בחובה", "debit"],
+    "credit": ["זכות", "בזכות", "credit"],
+    "balance": ["יתרה", "יתרה בש\"ח", "balance"]
+  },
+  "date_order": "DMY",
+  "currency": "ILS"
+}

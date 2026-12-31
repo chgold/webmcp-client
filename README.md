@@ -378,4 +378,16 @@ Live test steps: [docs/personal/live-test-checklist.md](docs/personal/live-test-
 - Every write (output file, mail draft, `.ics` event, memory, tasks, rules, consents, delete-all) waits for **your** approval on a page this program opens in your browser; the page address never goes to the AI, and without a browser nothing can be approved. Nothing is sent, deleted or paid in phase 0.
 - Content from mail/files is marked untrusted; "private" folders and mailboxes never send content, names, sizes, dates or per-search counts to the AI.
 - Memory lives on this computer in an encrypted SQLite file; the key is in the OS keychain. Site tokens also move from `sites.json` to the keychain.
+- **Personal archive (preview, branch `feature/personal-archive`):** imports offline exports into one
+  encrypted local database and indexes them by time, words (Hebrew-aware) and meaning, with people,
+  organisations, amounts, invoice-to-payment links and commitments (promised / to whom / by when / done or not).
+  ```bash
+  goldnat-client --personal archive import "All mail.mbox" calendar.ics contacts.vcf card-2026.csv bank.xlsx ~/Documents --me me@gmail.com
+  npm install --no-save @huggingface/transformers@3.8.1   # optional: meaning index, local model (~120 MB, downloaded once)
+  goldnat-client --personal archive index-meaning
+  goldnat-client --personal archive search "החוזה של הליסינג"
+  ```
+  Read-only MCP tools `local_archive_search | timeline | commitments | item | stats` appear once an archive
+  exists. Bank / card columns are mapped by profile files in `personal/archive/profiles/` (generic Israeli
+  layouts; check them against your own export). Evaluation on synthetic data: `npm run eval:archive -- <dir> --embedder e5`.
 - Threat model: [docs/personal/threat-model.md](docs/personal/threat-model.md). Tests: `npm run test:personal` (includes a 40-case prompt-injection corpus); live IMAP: `GOLDNAT_LIVE_IMAP=creds.json npm run test:live-imap`.

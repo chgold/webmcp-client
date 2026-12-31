@@ -1,0 +1,16 @@
+{
+  "id": "generic-en",
+  "label": "Generic English bank CSV (Date, Description, Amount)",
+  "source": "bank",
+  "columns": {
+    "date": ["date", "posted date", "transaction date"],
+    "description": ["description", "payee", "memo"],
+    "amount": ["amount"],
+    "debit": ["debit", "withdrawal"],
+    "credit": ["credit", "deposit"],
+    "ref": ["reference", "id"]
+  },
+  "date_order": "auto",
+  "currency": "ILS",
+  "amount_sign": "negative_is_expense"
+}

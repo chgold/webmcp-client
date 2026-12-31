@@ -4,7 +4,7 @@ name: personal-agent
 # prompt-injection corpus, and the real OS keychain on macOS + Windows.
 on:
   push:
-    branches: [personal-agent-phase0]
+    branches: [personal-agent-phase0, feature/personal-archive]
   workflow_dispatch:
 
 jobs:
