@@ -1,0 +1,223 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//synthetic//archive//EN
+BEGIN:VEVENT
+UID:parents-2025-1@synthetic.example
+DTSTART:20250122T160000Z
+DTEND:20250122T162000Z
+SUMMARY:אסיפת הורים - בית ספר אלונים
+DESCRIPTION:פגישה אישית עם המחנכת
+LOCATION:בית ספר אלונים\, כיתה ד
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-3@synthetic.example
+DTSTART:20250202T140000Z
+DTEND:20250202T150000Z
+SUMMARY:Call: Orion Labs - pitch deck redesign
+DESCRIPTION:להביא סקיצות מודפסות
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-9@synthetic.example
+DTSTART:20250227T220000Z
+DTEND:20250227T230000Z
+SUMMARY:Call: Dana Mizrahi - שלט לחזית
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-12@synthetic.example
+DTSTART:20250327T210000Z
+DTEND:20250327T220000Z
+SUMMARY:פגישה עם Orion Labs - product brochure
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-18@synthetic.example
+DTSTART:20250201T170000Z
+DTEND:20250201T180000Z
+SUMMARY:פגישה עם ליאור שני - מצגת למשקיעים
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-19@synthetic.example
+DTSTART:20250329T150000Z
+DTEND:20250329T160000Z
+SUMMARY:Call: Dana Mizrahi - לוגו לקפה החדש
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-22@synthetic.example
+DTSTART:20250115T230000Z
+DTEND:20250116T000000Z
+SUMMARY:Call: Yossi Peretz - כרטיסי ביקור
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-25@synthetic.example
+DTSTART:20250113T160000Z
+DTEND:20250113T170000Z
+SUMMARY:פגישה עם דנה מזרחי - תפריט מעוצב
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-28@synthetic.example
+DTSTART:20250309T190000Z
+DTEND:20250309T200000Z
+SUMMARY:פגישה עם יוסי פרץ - לוגו לעסק
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-40@synthetic.example
+DTSTART:20250102T230000Z
+DTEND:20250103T000000Z
+SUMMARY:פגישה עם דנה מזרחי - לוגו לקפה החדש
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-42@synthetic.example
+DTSTART:20250127T160000Z
+DTEND:20250127T170000Z
+SUMMARY:Call: Orion Labs - trade show banner
+DESCRIPTION:להביא סקיצות מודפסות
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-46@synthetic.example
+DTSTART:20250107T140000Z
+DTEND:20250107T150000Z
+SUMMARY:Call: Yossi Peretz - כרטיסי ביקור
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-60@synthetic.example
+DTSTART:20250323T170000Z
+DTEND:20250323T180000Z
+SUMMARY:פגישה עם Orion Labs - pitch deck redesign
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-72@synthetic.example
+DTSTART:20250310T150000Z
+DTEND:20250310T160000Z
+SUMMARY:Call: Yossi Peretz - כרטיסי ביקור
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-115@synthetic.example
+DTSTART:20250111T200000Z
+DTEND:20250111T210000Z
+SUMMARY:Call: Lior Shani - landing page
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-133@synthetic.example
+DTSTART:20250318T180000Z
+DTEND:20250318T190000Z
+SUMMARY:Call: Dana Mizrahi - שלט לחזית
+DESCRIPTION:להביא סקיצות מודפסות
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-143@synthetic.example
+DTSTART:20250121T190000Z
+DTEND:20250121T200000Z
+SUMMARY:Call: Studio Tchelet - הזמנה לאירוע
+DESCRIPTION:להביא סקיצות מודפסות
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-183@synthetic.example
+DTSTART:20250126T180000Z
+DTEND:20250126T190000Z
+SUMMARY:פגישה עם יוסי פרץ - לוגו לעסק
+DESCRIPTION:להביא סקיצות מודפסות
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-185@synthetic.example
+DTSTART:20250307T150000Z
+DTEND:20250307T160000Z
+SUMMARY:Call: Studio Tchelet - הזמנה לאירוע
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-198@synthetic.example
+DTSTART:20250330T200000Z
+DTEND:20250330T210000Z
+SUMMARY:Call: Orion Labs - trade show banner
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-202@synthetic.example
+DTSTART:20250115T190000Z
+DTEND:20250115T200000Z
+SUMMARY:Call: Studio Tchelet - קטלוג קיץ
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-210@synthetic.example
+DTSTART:20250308T180000Z
+DTEND:20250308T190000Z
+SUMMARY:פגישה עם Maya Klein - poster series
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-213@synthetic.example
+DTSTART:20250102T170000Z
+DTEND:20250102T180000Z
+SUMMARY:פגישה עם סטודיו תכלת - מודעה לעיתון
+DESCRIPTION:להביא סקיצות מודפסות
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-214@synthetic.example
+DTSTART:20250313T140000Z
+DTEND:20250313T150000Z
+SUMMARY:פגישה עם סטודיו תכלת - מודעה לעיתון
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-223@synthetic.example
+DTSTART:20250221T150000Z
+DTEND:20250221T160000Z
+SUMMARY:Call: Lior Shani - landing page
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-234@synthetic.example
+DTSTART:20250210T220000Z
+DTEND:20250210T230000Z
+SUMMARY:פגישה עם Orion Labs - product brochure
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-246@synthetic.example
+DTSTART:20250302T150000Z
+DTEND:20250302T160000Z
+SUMMARY:Call: Lior Shani - מצגת למשקיעים
+DESCRIPTION:להביא סקיצות מודפסות
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-248@synthetic.example
+DTSTART:20250210T140000Z
+DTEND:20250210T150000Z
+SUMMARY:פגישה עם ליאור שני - עיצוב אריזה
+LOCATION:זום
+END:VEVENT
+BEGIN:VEVENT
+UID:meet-252@synthetic.example
+DTSTART:20250216T200000Z
+DTEND:20250216T210000Z
+SUMMARY:פגישה עם ליאור שני - עיצוב אריזה
+LOCATION:בית קפה במרכז
+END:VEVENT
+BEGIN:VEVENT
+UID:gym-weekly@synthetic.example
+DTSTART:20250106T170000Z
+DTEND:20250106T180000Z
+SUMMARY:אימון - סטודיו כושר גבעה
+LOCATION:סטודיו כושר גבעה
+RRULE:FREQ=WEEKLY;BYDAY=MO
+END:VEVENT
+END:VCALENDAR

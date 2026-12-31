@@ -1,0 +1,278 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:דנה מזרחי
+EMAIL:dana.mizrahi@example.com
+NICKNAME:Dana Mizrahi
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Ethan Rowe
+EMAIL:ops@orionlabs.example
+ORG:Orion Labs
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:רוני אלמוג
+EMAIL:info@tchelet.example
+ORG:סטודיו תכלת
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:יוסי פרץ
+EMAIL:yossi.p@example.com
+NICKNAME:Yossi Peretz
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Maya Klein
+EMAIL:maya.klein@example.org
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:ליאור שני
+EMAIL:lior.shani@example.com
+NICKNAME:Lior Shani
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:מיכל אברהם
+EMAIL:michal.av@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:עומר לביא
+EMAIL:omer.lavi@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:שירה בן-דוד
+EMAIL:shira.bd@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:אמא
+EMAIL:ima.bareket@example.net
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:תמר ברקת
+EMAIL:tamar.bareket@example.net
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Daniel Ross
+EMAIL:dan.ross@example.org
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:נטע גולן
+EMAIL:neta.golan@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:אבי רוזן
+EMAIL:avi.rozen@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גל-מים אינסטלציה
+ORG:גל-מים אינסטלציה
+EMAIL:office@galmayim.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:חשמל אור-דרור
+ORG:חשמל אור-דרור
+EMAIL:billing@or-dror.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:רשת-נט תקשורת
+ORG:רשת-נט תקשורת
+EMAIL:invoices@reshetnet.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:משרד רו"ח אורן ושות'
+ORG:משרד רו"ח אורן ושות'
+EMAIL:office@oren-cpa.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:סטודיו כושר גבעה
+ORG:סטודיו כושר גבעה
+EMAIL:hello@studio-givaa.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:ביטוח צפון-ים
+ORG:ביטוח צפון-ים
+EMAIL:service@tzafon-yam.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:ליסינג דרכים בע"מ
+ORG:ליסינג דרכים בע"מ
+EMAIL:billing@drachim-lease.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:מרפאת שיניים חיוך
+ORG:מרפאת שיניים חיוך
+EMAIL:clinic@hiyuch-dental.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:עיריית נחל-שקד
+ORG:עיריית נחל-שקד
+EMAIL:arnona@nahal-shaked.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:בית ספר אלונים
+ORG:בית ספר אלונים
+EMAIL:office@alonim-school.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:אנרגיה-פלוס
+ORG:אנרגיה-פלוס
+EMAIL:bills@energy-plus.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:תאגיד מי-שקד
+ORG:תאגיד מי-שקד
+EMAIL:bills@mei-shaked.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גינון הדס
+ORG:גינון הדס
+EMAIL:hadas.garden@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גלית ארזי 0
+TEL:+972-58-8028604
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:הילה שדמה 1
+TEL:+972-57-3338082
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Sara Morgan 2
+TEL:+972-50-4846996
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Sara שדמה 3
+TEL:+972-57-7268234
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:אסף ארזי 4
+TEL:+972-59-3203525
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:רון ארזי 5
+TEL:+972-55-2563811
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:אסף ניר-טל 6
+TEL:+972-58-3883496
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:אסף ארזי 7
+TEL:+972-57-8743398
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גלית כהן-ים 8
+TEL:+972-50-7091462
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:יעל Morgan 9
+TEL:+972-51-3683339
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גלית שדמה 10
+TEL:+972-59-3666856
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:רון שדמה 11
+TEL:+972-56-3392675
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גלית ניר-טל 12
+TEL:+972-51-2967266
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גלית שדמה 13
+TEL:+972-56-5444303
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:עידו שדמה 14
+TEL:+972-58-9536813
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:עידו Morgan 15
+TEL:+972-51-7930941
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גלית Morgan 16
+TEL:+972-56-3412834
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:אסף שדמה 17
+TEL:+972-51-2247584
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:רון ארזי 18
+TEL:+972-54-7825287
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:הילה ארזי 19
+TEL:+972-59-5198208
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:רון ארזי 20
+TEL:+972-57-8753897
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:יעל כהן-ים 21
+TEL:+972-59-5737279
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Ben ארזי 22
+TEL:+972-56-5386140
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:עידו שדמה 23
+TEL:+972-52-3313373
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:גלית Morgan 24
+TEL:+972-53-2846744
+END:VCARD

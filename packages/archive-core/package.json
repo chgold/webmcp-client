@@ -1,0 +1,24 @@
+{
+  "name": "@goldnat/archive-core",
+  "version": "0.1.0",
+  "description": "Pure functions for the Goldnat personal archive: Hebrew-aware normaliser, mail / statement / calendar / contact importers, invoice-payment links, commitment rules, embedding wrapper. Text in memory in, derived records out; no storage.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./src/index.js" },
+    "./schema/connector-protocol-v1.json": "./schema/connector-protocol-v1.json",
+    "./fixtures/*": "./fixtures/*",
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "index.d.ts", "schema", "fixtures", "README.md"],
+  "engines": { "node": ">=18.18" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/",
+    "eval": "node fixtures/eval-reference.js"
+  },
+  "peerDependencies": { "@huggingface/transformers": ">=3" },
+  "peerDependenciesMeta": { "@huggingface/transformers": { "optional": true } }
+}

@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goldnat.ai/schemas/connector-protocol-v1.json",
+  "title": "Goldnat connector protocol v1",
+  "description": "Messages between the local connector (goldnat-client, outbound connection only) and goldnat.ai: G1 relay messages, G3 device-only confirmation, the 'folder text to archive' message, ingest batches, and the private-folder query / answer. Every message is a JSON object with a `type`. Breaking changes bump the version in `$id`, `protocol_version` and the file name (connector-protocol-v2.json).",
+  "x-protocol-version": 1,
+  "$comment": "G2 (tool registry): one virtual site of type `local-connector` per device; tools announced in `hello` get the prefix `local.`. Tools whose source is a private folder are NOT announced in `hello` as ordinary tools: they are announced with data_class `private_local` (see tool_def). Transport: wss://goldnat.ai/api/connector/v1, fallback POST /api/connector/v1/poll (25 s long-poll). Pairing is REST (pair_start_response, pair_token_request, pair_token_response); the connector token (gnc_...) is kept in the OS key store and can be revoked from the goldnat.ai page.",
+  "oneOf": [
+    { "$ref": "#/$defs/hello" },
+    { "$ref": "#/$defs/call" },
+    { "$ref": "#/$defs/result" },
+    { "$ref": "#/$defs/confirm_update" },
+    { "$ref": "#/$defs/ping" },
+    { "$ref": "#/$defs/pong" },
+    { "$ref": "#/$defs/revoke" },
+    { "$ref": "#/$defs/folder_text" },
+    { "$ref": "#/$defs/folder_text_ack" },
+    { "$ref": "#/$defs/ingest_batch" },
+    { "$ref": "#/$defs/ingest_ack" },
+    { "$ref": "#/$defs/private_query" },
+    { "$ref": "#/$defs/private_answer" }
+  ],
+  "$defs": {
+    "iso_datetime": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$" },
+    "iso_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "data_class": { "enum": ["public", "untrusted_local", "private_local"] },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": { "code": { "type": "string", "maxLength": 64 }, "message": { "type": "string", "maxLength": 1000 } }
+    },
+
+    "tool_def": {
+      "type": "object",
+      "required": ["name", "description", "input_schema", "required_scope", "requires_confirmation", "data_class"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^local\\.[A-Za-z0-9_.-]{1,80}$" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "input_schema": { "type": "object" },
+        "required_scope": { "enum": ["read", "write", "delete"] },
+        "requires_confirmation": { "type": "boolean" },
+        "data_class": { "$ref": "#/$defs/data_class" }
+      }
+    },
+
+    "hello": {
+      "title": "connector -> server, first message after connecting (G1)",
+      "type": "object",
+      "required": ["type", "protocol_version", "connector_id", "version", "os", "tools"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "hello" },
+        "protocol_version": { "const": 1 },
+        "connector_id": { "$ref": "#/$defs/id" },
+        "version": { "type": "string", "maxLength": 32 },
+        "os": { "enum": ["windows", "macos", "linux"] },
+        "tools": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/tool_def" } },
+        "folders": {
+          "description": "Folders the user shared with the agent. A folder belongs to one device. Only metadata, never file names of private folders.",
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/folder" }
+        }
+      }
+    },
+
+    "folder": {
+      "type": "object",
+      "required": ["folder_id", "mode"],
+      "additionalProperties": false,
+      "properties": {
+        "folder_id": { "$ref": "#/$defs/id" },
+        "mode": { "enum": ["archive", "private"], "description": "archive = extracted text is sent to the server archive; private = stays on the PC, read only while it is online and only on demand." },
+        "label": { "type": "string", "maxLength": 200 }
+      }
+    },
+
+    "call": {
+      "title": "server -> connector: run a local tool (G1)",
+      "type": "object",
+      "required": ["type", "call_id", "run_id", "tool", "args", "deadline_ts"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "call" },
+        "call_id": { "$ref": "#/$defs/id" },
+        "run_id": { "$ref": "#/$defs/id" },
+        "tool": { "type": "string", "pattern": "^local\\.[A-Za-z0-9_.-]{1,80}$" },
+        "args": { "type": "object" },
+        "deadline_ts": { "$ref": "#/$defs/iso_datetime" }
+      }
+    },
+
+    "result": {
+      "title": "connector -> server: answer to a call (G1). status=confirmation_required starts G3 (the decision is made ONLY on the device).",
+      "type": "object",
+      "required": ["type", "call_id", "status", "data_class"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "result" },
+        "call_id": { "$ref": "#/$defs/id" },
+        "status": { "enum": ["ok", "confirmation_required", "error"] },
+        "data": {},
+        "data_class": { "$ref": "#/$defs/data_class" },
+        "error": { "$ref": "#/$defs/error" },
+        "confirmation": {
+          "description": "Present when status=confirmation_required: what the local page will show the user. The server shows 'waiting for approval on your computer' and can never approve.",
+          "type": "object",
+          "required": ["confirm_id", "summary", "expires_ts"],
+          "additionalProperties": false,
+          "properties": {
+            "confirm_id": { "$ref": "#/$defs/id" },
+            "summary": { "type": "string", "maxLength": 2000 },
+            "expires_ts": { "$ref": "#/$defs/iso_datetime" }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "error" } }, "required": ["status"] }, "then": { "required": ["error"] } },
+        { "if": { "properties": { "status": { "const": "confirmation_required" } }, "required": ["status"] }, "then": { "required": ["confirmation"] } },
+        { "$comment": "private-folder answers must use private_answer (persist=false, placeholder)", "not": { "properties": { "data_class": { "const": "private_local" } }, "required": ["data_class"] } }
+      ]
+    },
+
+    "confirm_update": {
+      "title": "connector -> server: the user's decision, made on the device (G3). A scheduled run keeps the call pending (awaiting_input) until this arrives.",
+      "type": "object",
+      "required": ["type", "call_id", "decision"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "confirm_update" },
+        "call_id": { "$ref": "#/$defs/id" },
+        "confirm_id": { "$ref": "#/$defs/id" },
+        "decision": { "enum": ["approved", "rejected", "expired"] }
+      }
+    },
+
+    "ping": { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "ping" }, "ts": { "$ref": "#/$defs/iso_datetime" } } },
+    "pong": { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "pong" }, "ts": { "$ref": "#/$defs/iso_datetime" } } },
+    "revoke": {
+      "title": "server -> connector: this device was revoked; close the socket and delete the connector token",
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": { "type": { "const": "revoke" }, "reason": { "type": "string", "maxLength": 200 } }
+    },
+
+    "participant": {
+      "type": "object",
+      "required": ["role"],
+      "additionalProperties": false,
+      "properties": {
+        "role": { "enum": ["from", "to", "cc", "attendee", "counterparty", "issuer", "contact", "employer", "mentioned"] },
+        "name": { "type": "string", "maxLength": 300 },
+        "email": { "type": "string", "maxLength": 320 },
+        "type": { "enum": ["person", "org"] }
+      }
+    },
+
+    "ingest_item": {
+      "description": "Same shape as POST /api/pa/v1/ingest items. archive-core's toIngestItem(record) produces exactly this.",
+      "type": "object",
+      "required": ["source_ref", "kind", "occurred_at"],
+      "additionalProperties": false,
+      "properties": {
+        "source_ref": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "kind": { "enum": ["mail", "event", "contact", "transaction", "invoice", "file", "reminder", "note", "recording"] },
+        "occurred_at": { "$ref": "#/$defs/iso_datetime" },
+        "title": { "type": "string", "maxLength": 1000 },
+        "body_text": { "type": "string", "maxLength": 1000000 },
+        "direction": { "enum": ["in", "out", "none"] },
+        "thread_key": { "type": "string", "maxLength": 1000 },
+        "participants": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/participant" } },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "meta": { "type": "object" }
+      }
+    },
+
+    "folder_text": {
+      "title": "connector -> server: text of files of an `archive` folder (the PC extracts the text; binaries are not sent)",
+      "type": "object",
+      "required": ["type", "folder_id", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "folder_text" },
+        "folder_id": { "$ref": "#/$defs/id" },
+        "cursor": { "type": "string", "maxLength": 1000 },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "required": ["path", "modified", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "relative to the folder; never absolute; no .. segments" },
+              "modified": { "$ref": "#/$defs/iso_datetime" },
+              "bytes": { "type": "integer", "minimum": 0 },
+              "text": { "type": "string", "maxLength": 1000000 },
+              "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+              "truncated": { "type": "boolean" },
+              "deleted": { "type": "boolean", "description": "the file no longer exists; the server removes its item" }
+            }
+          }
+        }
+      }
+    },
+    "folder_text_ack": {
+      "type": "object",
+      "required": ["type", "folder_id", "accepted", "rejected"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "folder_text_ack" },
+        "folder_id": { "$ref": "#/$defs/id" },
+        "cursor": { "type": "string", "maxLength": 1000 },
+        "accepted": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "array", "items": { "type": "object", "required": ["index", "reason"], "additionalProperties": false, "properties": { "index": { "type": "integer", "minimum": 0 }, "reason": { "type": "string", "maxLength": 200 } } } }
+      }
+    },
+
+    "ingest_batch": {
+      "title": "connector -> server: general items (mail / calendar / statements read on the PC), idempotent on source_ref",
+      "type": "object",
+      "required": ["type", "source_id", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "ingest_batch" },
+        "source_id": { "$ref": "#/$defs/id" },
+        "cursor": { "type": "string", "maxLength": 1000 },
+        "items": { "type": "array", "minItems": 1, "maxItems": 500, "items": { "$ref": "#/$defs/ingest_item" } }
+      }
+    },
+    "ingest_ack": {
+      "type": "object",
+      "required": ["type", "source_id", "accepted", "rejected"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "ingest_ack" },
+        "source_id": { "$ref": "#/$defs/id" },
+        "cursor": { "type": "string", "maxLength": 1000 },
+        "accepted": { "type": "integer", "minimum": 0 },
+        "duplicates": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "array", "items": { "type": "object", "required": ["index", "reason"], "additionalProperties": false, "properties": { "index": { "type": "integer", "minimum": 0 }, "reason": { "type": "string", "maxLength": 200 } } } }
+      }
+    },
+
+    "private_query": {
+      "title": "server -> connector: query a PRIVATE folder (read only while the PC is online, only on demand). This is a `call` of one of the local archive tools, narrowed to the fields below.",
+      "type": "object",
+      "required": ["type", "call_id", "run_id", "tool", "args", "deadline_ts", "persist"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "call" },
+        "call_id": { "$ref": "#/$defs/id" },
+        "run_id": { "$ref": "#/$defs/id" },
+        "tool": { "enum": ["local.archive_search", "local.archive_timeline", "local.archive_commitments", "local.archive_item", "local.archive_stats"] },
+        "args": {
+          "type": "object",
+          "properties": {
+            "query": { "type": "string", "maxLength": 500 },
+            "from": { "$ref": "#/$defs/iso_date" },
+            "to": { "$ref": "#/$defs/iso_date" },
+            "folder_id": { "$ref": "#/$defs/id" },
+            "person": { "type": "string" },
+            "organisation": { "type": "string" },
+            "topic": { "type": "string" },
+            "status": { "enum": ["open", "done", "cancelled", "overdue"] },
+            "id": { "type": "integer" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+          }
+        },
+        "deadline_ts": { "$ref": "#/$defs/iso_datetime" },
+        "persist": { "const": false, "description": "the answer must not be stored in conversation history, AgentRun or logs" }
+      }
+    },
+    "private_answer": {
+      "title": "connector -> server: answer to a private_query. Used in the run, never stored: the server keeps only the placeholder text.",
+      "type": "object",
+      "required": ["type", "call_id", "status", "data_class", "persist", "stored_placeholder"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "result" },
+        "call_id": { "$ref": "#/$defs/id" },
+        "status": { "enum": ["ok", "error"] },
+        "data": {},
+        "data_class": { "const": "private_local" },
+        "persist": { "const": false },
+        "stored_placeholder": { "const": "[private local result — not stored]" },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "allOf": [{ "if": { "properties": { "status": { "const": "error" } }, "required": ["status"] }, "then": { "required": ["error"] } }]
+    },
+
+    "pair_start_response": {
+      "title": "POST /api/connector/v1/pair/start -> response",
+      "type": "object",
+      "required": ["device_code", "user_code", "verification_url", "expires_in"],
+      "additionalProperties": false,
+      "properties": {
+        "device_code": { "type": "string", "minLength": 16 },
+        "user_code": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "verification_url": { "type": "string", "format": "uri" },
+        "expires_in": { "type": "integer", "const": 600 }
+      }
+    },
+    "pair_token_request": {
+      "title": "POST /api/connector/v1/pair/token",
+      "type": "object",
+      "required": ["device_code"],
+      "additionalProperties": false,
+      "properties": { "device_code": { "type": "string", "minLength": 16 } }
+    },
+    "pair_token_response": {
+      "type": "object",
+      "required": ["connector_token", "connector_id"],
+      "additionalProperties": false,
+      "properties": { "connector_token": { "type": "string", "pattern": "^gnc_" }, "connector_id": { "$ref": "#/$defs/id" } }
+    }
+  }
+}

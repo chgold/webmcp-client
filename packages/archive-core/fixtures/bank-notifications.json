@@ -1,0 +1,870 @@
+[
+ {
+  "id": "n01",
+  "template": "he-purchase-1",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15DXmdep15XXqCDXoteh16fXlCDXkdeb16jXmNeZ16Eg15DXqdeo15DXmQ==?=\nDate: Fri, 05 Jun 2026 14:13:00 +0000\nMessage-ID: <notif1.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16nXnNeV150g16DXldei15QsCteR15XXptei15Qg16LXoden15Qg15HXm9eo15jXmdehINeU15DX\nqdeo15DXmSDXlNee16HXqteZ15nXnSDXkS01MTc3INeR16HXmiAyMTIuODYg4oKqINeR15HXmdeq\nINeU16LXodenINeh15XXpNeoLdep16fXkyDXkdeq15DXqNeZ15ogMDUvMDYvMjAyNi4K16rXldeT\n15QsCtek15zXkNeZLdeb16jXkw==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 212.86,
+   "currency": "ILS",
+   "merchant": "סופר-שקד",
+   "card_last4": "5177",
+   "account_last4": null,
+   "date": "2026-06-05",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n02",
+  "template": "he-purchase-2",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15HXm9eo15jXmdehIDY3OTM=?=\nDate: Tue, 10 Nov 2026 19:10:00 +0000\nMessage-ID: <notif2.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15fXmdeV15Eg15HXodeaIDU3My44OCDXqSLXlyDXkdeb16jXmNeZ16EgKioqKjY3OTMK15HXmdeq\nINei16HXpzog15fXqdee15wg15DXldeoLdeT16jXldeoCteq15DXqNeZ15o6IDEwLjExLjI2IDE0\nOjMy\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 573.88,
+   "currency": "ILS",
+   "merchant": "חשמל אור-דרור",
+   "card_last4": "6793",
+   "account_last4": null,
+   "date": "2026-11-10",
+   "issuer": "אשראי-נט"
+  }
+ },
+ {
+  "id": "n03",
+  "template": "he-purchase-3",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15fXk9ep15Qg15HXm9eo15jXmdehINep15zXmg==?=\nDate: Tue, 08 Dec 2026 07:25:00 +0000\nMessage-ID: <notif3.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16DXqNep157XlCDXqNeb15nXqdeUINep15wgNDEwLjQ0INep16fXnNeZ150g15DXptecINee15DX\npNeZ15nXqiDXlNep15fXqCDXkS0wOC8xMi8yMDI2INei150g15TXm9eo15jXmdehINep157Xodeq\n15nXmdedINeRLTI5NDgu\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 410.44,
+   "currency": "ILS",
+   "merchant": "מאפיית השחר",
+   "card_last4": "2948",
+   "account_last4": null,
+   "date": "2026-12-08",
+   "issuer": "אשראי-נט"
+  }
+ },
+ {
+  "id": "n04",
+  "template": "he-purchase-fx",
+  "lang": "he",
+  "date_in_body": false,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15HXl9eVItec?=\nDate: Tue, 01 Sep 2026 07:54:00 +0000\nMessage-ID: <notif4.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXoteh16fXlCDXkdeX15Ui15wg15HXm9eo15jXmdehINeU157Xodeq15nXmded\nINeRLTk0NTgg15HXodeaIDEsMjAzLjE4IFVTRCAo15stNCwzMzEuNDYg4oKqKSDXkdeR15nXqiDX\nlNei16HXpyBSSVZFUlNJREUgUEFSS0lORw==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 1203.18,
+   "currency": "USD",
+   "merchant": "RIVERSIDE PARKING",
+   "card_last4": "9458",
+   "account_last4": null,
+   "date": "2026-09-01",
+   "issuer": "כרטיס שקד",
+   "charged_in": "USD"
+  }
+ },
+ {
+  "id": "n05",
+  "template": "he-refund",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15bXmdeb15XXmSDXnNeb16jXmNeZ16Eg15TXkNep16jXkNeZ?=\nDate: Wed, 20 May 2026 10:41:00 +0000\nMessage-ID: <notif5.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15bXmdeb15XXmSDXkdeh15ogNjcxLjI4IOKCqiDXoNeo16nXnSDXnNeb16jXmNeZ16Eg15TXnteh\n16rXmdeZ150g15EtODczMyDXnteR15nXqiDXlNei16HXpyDXktefLdeZ15zXk9eZ150g16rXpNeV\n15cg15HXqteQ16jXmdeaIDIwLzA1LzIwMjYu\n",
+  "expected": {
+   "type": "card_refund",
+   "direction": "in",
+   "amount": 671.28,
+   "currency": "ILS",
+   "merchant": "גן-ילדים תפוח",
+   "card_last4": "8733",
+   "account_last4": null,
+   "date": "2026-05-20",
+   "issuer": "אשראי-נט"
+  }
+ },
+ {
+  "id": "n06",
+  "template": "he-declined",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15zXkCDXkNeV16nXqNeU?=\nDate: Thu, 05 Mar 2026 18:58:00 +0000\nMessage-ID: <notif6.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16LXoden15Qg15HXodeaIDExMS43MyDigqog15HXkdeZ16og15TXoteh16cg157Xodei15PXqiDX\nlNeS16TXnyDXnNeQINeQ15XXqdeo15Qg15HXm9eo15jXmdehINeU157Xodeq15nXmdedINeRLTc5\nMzEuINec15HXmdeo15XXqCDXpNeg15Ug15zXkdeg16cuIDA1LzAzLzIwMjY=\n",
+  "expected": {
+   "type": "card_declined",
+   "direction": null,
+   "amount": 111.73,
+   "currency": "ILS",
+   "merchant": "מסעדת הגפן",
+   "card_last4": "7931",
+   "account_last4": null,
+   "date": "2026-03-05",
+   "issuer": "כרטיס שקד"
+  }
+ },
+ {
+  "id": "n07",
+  "template": "he-cash",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU15PXqNeV150=?= <alerts@bank-hadarom.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?157XqdeZ15vXqiDXnteW15XXntef?=\nDate: Wed, 28 Jan 2026 17:47:00 +0000\nMessage-ID: <notif7.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXntep15nXm9eqINee15bXldee158g157Xm9eh16TXldee15gg15HXodeaIDY4\nOS45MyDigqog157Xl9ep15HXldefICoqKio0MzIzINeR16rXkNeo15nXmiAyOC8wMS8yMDI2Lg==\n\n",
+  "expected": {
+   "type": "cash_withdrawal",
+   "direction": "out",
+   "amount": 689.93,
+   "currency": "ILS",
+   "merchant": null,
+   "card_last4": null,
+   "account_last4": "4323",
+   "date": "2026-01-28",
+   "issuer": "בנק הדרום"
+  }
+ },
+ {
+  "id": "n08",
+  "template": "he-standing",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU16gt16DXkdeV?= <service@har-nevo-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15TXldeo15DXqiDXp9eR16I=?=\nDate: Wed, 07 Jan 2026 14:04:00 +0000\nMessage-ID: <notif8.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16Ig15fXmdeV15Eg15TXldeo15DXqiDXp9eR16Ig15HXodeaIDY5Ny4xMSDigqog157X\nl9ep15HXldefICoqKiozNzI0INec15jXldeR16og157Xm9eV158g15vXldep16gg15LXkdei15Qg\n15HXqteQ16jXmdeaIDA3LzAxLzIwMjYu\n",
+  "expected": {
+   "type": "standing_order",
+   "direction": "out",
+   "amount": 697.11,
+   "currency": "ILS",
+   "merchant": "מכון כושר גבעה",
+   "card_last4": null,
+   "account_last4": "3724",
+   "date": "2026-01-07",
+   "issuer": "בנק הר-נבו"
+  }
+ },
+ {
+  "id": "n09",
+  "template": "he-transfer-in",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU15PXqNeV150=?= <alerts@bank-hadarom.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15TXqten15HXnNeUINeU16LXkdeo15Qg15zXl9ep15HXldeg15o=?=\nDate: Sat, 15 Aug 2026 09:06:00 +0000\nMessage-ID: <notif9.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15TXqten15HXnNeUINeU16LXkdeo15Qg16DXm9eg16HXqiDXkdeh15ogNDMuODIg4oKqINec15fX\nqdeR15XXnyAqKioqMTAzNCDXnteQ16og15nXotecINec15XXmS3XmdedINeR16rXkNeo15nXmiAx\nNS8wOC8yMDI2Lg==\n",
+  "expected": {
+   "type": "transfer_in",
+   "direction": "in",
+   "amount": 43.82,
+   "currency": "ILS",
+   "merchant": "יעל לוי-ים",
+   "card_last4": null,
+   "account_last4": "1034",
+   "date": "2026-08-15",
+   "issuer": "בנק הדרום"
+  }
+ },
+ {
+  "id": "n10",
+  "template": "he-transfer-out",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeZ150t16rXmdeb15XXnw==?= <noreply@yam-tichon-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15HXldem16LXlCDXlNei15HXqNeUINeR16DXp9eQ15nXqg==?=\nDate: Fri, 19 Jun 2026 12:33:00 +0000\nMessage-ID: <notif10.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXlNei15HXqNeUINeR16DXp9eQ15nXqiDXkdeh15ogMTQ1LjIzIOKCqiDXnteX\n16nXkdeV158gKioqKjc5NjAg15DXnCDXnteZ15vXnCDXkNeR16jXlNedINeR16rXkNeo15nXmiAx\nOS8wNi8yMDI2Lg==\n",
+  "expected": {
+   "type": "transfer_out",
+   "direction": "out",
+   "amount": 145.23,
+   "currency": "ILS",
+   "merchant": "מיכל אברהם",
+   "card_last4": null,
+   "account_last4": "7960",
+   "date": "2026-06-19",
+   "issuer": "בנק ים-תיכון"
+  }
+ },
+ {
+  "id": "n11",
+  "template": "en-purchase",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: Cedar Card <no-reply@cedar-card.example>\nTo: noa.bareket@example.net\nSubject: Card purchase alert\nDate: Fri, 18 Sep 2026 14:04:00 +0000\nMessage-ID: <notif11.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nSGVsbG8gTm9hLApBIHB1cmNoYXNlIG9mIOKCqjMsMzk4LjMxIHdhcyBtYWRlIG9uIHlvdXIgY2Fy\nZCBlbmRpbmcgNDYxNCBhdCBDZWRhciBDaW5lbWEgb24gMjAyNi0wOS0xOC4KQ2VkYXIgQ2FyZA==\n\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 3398.31,
+   "currency": "ILS",
+   "merchant": "Cedar Cinema",
+   "card_last4": "4614",
+   "account_last4": null,
+   "date": "2026-09-18",
+   "issuer": "Cedar Card"
+  }
+ },
+ {
+  "id": "n12",
+  "template": "en-debit",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: BlueBay Bank <alerts@bluebay-bank.example>\nTo: noa.bareket@example.net\nSubject: Direct debit processed\nDate: Mon, 05 Jan 2026 07:29:00 +0000\nMessage-ID: <notif12.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nQSBkaXJlY3QgZGViaXQgb2Yg4oKqMTU2LjE3IHRvIFJJVkVSU0lERSBQQVJLSU5HIHdhcyB0YWtl\nbiBmcm9tIHlvdXIgYWNjb3VudCBlbmRpbmcgNzg4NCBvbiAyMDI2LTAxLTA1Lg==\n",
+  "expected": {
+   "type": "standing_order",
+   "direction": "out",
+   "amount": 156.17,
+   "currency": "ILS",
+   "merchant": "RIVERSIDE PARKING",
+   "card_last4": null,
+   "account_last4": "7884",
+   "date": "2026-01-05",
+   "issuer": "BlueBay Bank"
+  }
+ },
+ {
+  "id": "n13",
+  "template": "en-refund",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: Cedar Card <no-reply@cedar-card.example>\nTo: noa.bareket@example.net\nSubject: Refund received\nDate: Sat, 11 Apr 2026 18:20:00 +0000\nMessage-ID: <notif13.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nQSByZWZ1bmQgb2Yg4oKqMzAxLjQyIGZyb20gTk9SVEhXSU5EIFNUT1JFIHdhcyBjcmVkaXRlZCBi\nYWNrIHRvIHlvdXIgY2FyZCBlbmRpbmcgMTcwMiBvbiAyMDI2LTA0LTExLg==\n",
+  "expected": {
+   "type": "card_refund",
+   "direction": "in",
+   "amount": 301.42,
+   "currency": "ILS",
+   "merchant": "NORTHWIND STORE",
+   "card_last4": "1702",
+   "account_last4": null,
+   "date": "2026-04-11",
+   "issuer": "Cedar Card"
+  }
+ },
+ {
+  "id": "n14",
+  "template": "he-purchase-1",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15DXmdep15XXqCDXoteh16fXlCDXkdeb16jXmNeZ16Eg15DXqdeo15DXmQ==?=\nDate: Mon, 21 Sep 2026 13:18:00 +0000\nMessage-ID: <notif14.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16nXnNeV150g16DXldei15QsCteR15XXptei15Qg16LXoden15Qg15HXm9eo15jXmdehINeU15DX\nqdeo15DXmSDXlNee16HXqteZ15nXnSDXkS0yMTk3INeR16HXmiAxODkuMTkg4oKqINeR15HXmdeq\nINeU16LXodenINen16TXlCDXlNeT16Eg15HXqteQ16jXmdeaIDIxLzA5LzIwMjYuCteq15XXk9eU\nLArXkNep16jXkNeZLdeg15g=\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 189.19,
+   "currency": "ILS",
+   "merchant": "קפה הדס",
+   "card_last4": "2197",
+   "account_last4": null,
+   "date": "2026-09-21",
+   "issuer": "אשראי-נט"
+  }
+ },
+ {
+  "id": "n15",
+  "template": "he-purchase-2",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15HXm9eo15jXmdehIDEwOTM=?=\nDate: Sun, 01 Nov 2026 09:53:00 +0000\nMessage-ID: <notif15.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15fXmdeV15Eg15HXodeaIDEzOC4wNiDXqSLXlyDXkdeb16jXmNeZ16EgKioqKjEwOTMK15HXmdeq\nINei16HXpzog15fXoNeV16og15TXodek16jXmdedINep15wg15TXm9eo157XnArXqteQ16jXmdea\nOiAwMS4xMS4yNiAxNDozMg==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 138.06,
+   "currency": "ILS",
+   "merchant": "חנות הספרים של הכרמל",
+   "card_last4": "1093",
+   "account_last4": null,
+   "date": "2026-11-01",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n16",
+  "template": "he-purchase-3",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15fXk9ep15Qg15HXm9eo15jXmdehINep15zXmg==?=\nDate: Sat, 23 May 2026 10:01:00 +0000\nMessage-ID: <notif16.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16DXqNep157XlCDXqNeb15nXqdeUINep15wgNDE5LjI1INep16fXnNeZ150g15DXptecINen16TX\nlCDXlNeT16Eg15EtMjMvMDUvMjAyNiDXotedINeU15vXqNeY15nXoSDXqdee16HXqteZ15nXnSDX\nkS05MzM2Lg==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 419.25,
+   "currency": "ILS",
+   "merchant": "קפה הדס",
+   "card_last4": "9336",
+   "account_last4": null,
+   "date": "2026-05-23",
+   "issuer": "כרטיס שקד"
+  }
+ },
+ {
+  "id": "n17",
+  "template": "he-purchase-fx",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15HXl9eVItec?=\nDate: Sun, 15 Nov 2026 17:23:00 +0000\nMessage-ID: <notif17.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXoteh16fXlCDXkdeX15Ui15wg15HXm9eo15jXmdehINeU157Xodeq15nXmded\nINeRLTg4NjAg15HXodeaIDEyMy41NCBVU0QgKNebLTQ0NC43NiDigqopINeR15HXmdeqINeU16LX\nodenIFJJVkVSU0lERSBQQVJLSU5HINeR16rXkNeo15nXmiAxNS8xMS8yMDI2Lg==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 123.54,
+   "currency": "USD",
+   "merchant": "RIVERSIDE PARKING",
+   "card_last4": "8860",
+   "account_last4": null,
+   "date": "2026-11-15",
+   "issuer": "כרטיס שקד",
+   "charged_in": "USD"
+  }
+ },
+ {
+  "id": "n18",
+  "template": "he-refund",
+  "lang": "he",
+  "date_in_body": false,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15bXmdeb15XXmSDXnNeb16jXmNeZ16Eg15TXkNep16jXkNeZ?=\nDate: Mon, 10 Aug 2026 14:53:00 +0000\nMessage-ID: <notif18.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15bXmdeb15XXmSDXkdeh15ogMyw5NjQuNzcg4oKqINeg16jXqdedINec15vXqNeY15nXoSDXlNee\n16HXqteZ15nXnSDXkS02MTM2INee15HXmdeqINeU16LXodenINee15vXldefINeb15XXqdeoINeS\n15HXoteU\n",
+  "expected": {
+   "type": "card_refund",
+   "direction": "in",
+   "amount": 3964.77,
+   "currency": "ILS",
+   "merchant": "מכון כושר גבעה",
+   "card_last4": "6136",
+   "account_last4": null,
+   "date": "2026-08-10",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n19",
+  "template": "he-declined",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15zXkCDXkNeV16nXqNeU?=\nDate: Tue, 10 Nov 2026 14:25:00 +0000\nMessage-ID: <notif19.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16LXoden15Qg15HXodeaIDQ4NC40NiDigqog15HXkdeZ16og15TXoteh16cg157Xodei15PXqiDX\nlNeS16TXnyDXnNeQINeQ15XXqdeo15Qg15HXm9eo15jXmdehINeU157Xodeq15nXmdedINeRLTg3\nNTMuINec15HXmdeo15XXqCDXpNeg15Ug15zXkdeg16cuIDEwLzExLzIwMjY=\n",
+  "expected": {
+   "type": "card_declined",
+   "direction": null,
+   "amount": 484.46,
+   "currency": "ILS",
+   "merchant": "מסעדת הגפן",
+   "card_last4": "8753",
+   "account_last4": null,
+   "date": "2026-11-10",
+   "issuer": "אשראי-נט"
+  }
+ },
+ {
+  "id": "n20",
+  "template": "he-cash",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeZ150t16rXmdeb15XXnw==?= <noreply@yam-tichon-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?157XqdeZ15vXqiDXnteW15XXntef?=\nDate: Sun, 07 Jun 2026 17:40:00 +0000\nMessage-ID: <notif20.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXntep15nXm9eqINee15bXldee158g157Xm9eh16TXldee15gg15HXodeaIDU0\nMi41OCDigqog157Xl9ep15HXldefICoqKio5ODc5INeR16rXkNeo15nXmiAwNy8wNi8yMDI2Lg==\n\n",
+  "expected": {
+   "type": "cash_withdrawal",
+   "direction": "out",
+   "amount": 542.58,
+   "currency": "ILS",
+   "merchant": null,
+   "card_last4": null,
+   "account_last4": "9879",
+   "date": "2026-06-07",
+   "issuer": "בנק ים-תיכון"
+  }
+ },
+ {
+  "id": "n21",
+  "template": "he-standing",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeZ150t16rXmdeb15XXnw==?= <noreply@yam-tichon-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15TXldeo15DXqiDXp9eR16I=?=\nDate: Thu, 12 Mar 2026 07:35:00 +0000\nMessage-ID: <notif21.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16Ig15fXmdeV15Eg15TXldeo15DXqiDXp9eR16Ig15HXodeaIDUwNC45MiDigqog157X\nl9ep15HXldefICoqKio3MzQ5INec15jXldeR16og16TXkNeo150g16TXnNeV16Eg15HXqteQ16jX\nmdeaIDEyLzAzLzIwMjYu\n",
+  "expected": {
+   "type": "standing_order",
+   "direction": "out",
+   "amount": 504.92,
+   "currency": "ILS",
+   "merchant": "פארם פלוס",
+   "card_last4": null,
+   "account_last4": "7349",
+   "date": "2026-03-12",
+   "issuer": "בנק ים-תיכון"
+  }
+ },
+ {
+  "id": "n22",
+  "template": "he-transfer-in",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU16gt16DXkdeV?= <service@har-nevo-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15TXqten15HXnNeUINeU16LXkdeo15Qg15zXl9ep15HXldeg15o=?=\nDate: Wed, 05 Aug 2026 14:35:00 +0000\nMessage-ID: <notif22.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15TXqten15HXnNeUINeU16LXkdeo15Qg16DXm9eg16HXqiDXkdeh15ogMzgyLjIwIOKCqiDXnNeX\n16nXkdeV158gKioqKjU3MDMg157XkNeqINeZ16LXnCDXnNeV15kt15nXnSDXkdeq15DXqNeZ15og\nMDUvMDgvMjAyNi4=\n",
+  "expected": {
+   "type": "transfer_in",
+   "direction": "in",
+   "amount": 382.2,
+   "currency": "ILS",
+   "merchant": "יעל לוי-ים",
+   "card_last4": null,
+   "account_last4": "5703",
+   "date": "2026-08-05",
+   "issuer": "בנק הר-נבו"
+  }
+ },
+ {
+  "id": "n23",
+  "template": "he-transfer-out",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeZ150t16rXmdeb15XXnw==?= <noreply@yam-tichon-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15HXldem16LXlCDXlNei15HXqNeUINeR16DXp9eQ15nXqg==?=\nDate: Mon, 05 Jan 2026 18:20:00 +0000\nMessage-ID: <notif23.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXlNei15HXqNeUINeR16DXp9eQ15nXqiDXkdeh15ogMTg3LjM0IOKCqiDXnteX\n16nXkdeV158gKioqKjQ2Nzcg15DXnCDXnteZ15vXnCDXkNeR16jXlNedINeR16rXkNeo15nXmiAw\nNS8wMS8yMDI2Lg==\n",
+  "expected": {
+   "type": "transfer_out",
+   "direction": "out",
+   "amount": 187.34,
+   "currency": "ILS",
+   "merchant": "מיכל אברהם",
+   "card_last4": null,
+   "account_last4": "4677",
+   "date": "2026-01-05",
+   "issuer": "בנק ים-תיכון"
+  }
+ },
+ {
+  "id": "n24",
+  "template": "en-purchase",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: Cedar Card <no-reply@cedar-card.example>\nTo: noa.bareket@example.net\nSubject: Card purchase alert\nDate: Fri, 22 May 2026 15:33:00 +0000\nMessage-ID: <notif24.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nSGVsbG8gTm9hLApBIHB1cmNoYXNlIG9mIOKCqjYxNi4wNiB3YXMgbWFkZSBvbiB5b3VyIGNhcmQg\nZW5kaW5nIDkxNDkgYXQgUGl4ZWwgR2FtZXMgb24gMjAyNi0wNS0yMi4KQ2VkYXIgQ2FyZA==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 616.06,
+   "currency": "ILS",
+   "merchant": "Pixel Games",
+   "card_last4": "9149",
+   "account_last4": null,
+   "date": "2026-05-22",
+   "issuer": "Cedar Card"
+  }
+ },
+ {
+  "id": "n25",
+  "template": "en-debit",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: BlueBay Bank <alerts@bluebay-bank.example>\nTo: noa.bareket@example.net\nSubject: Direct debit processed\nDate: Mon, 26 Oct 2026 11:00:00 +0000\nMessage-ID: <notif25.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nQSBkaXJlY3QgZGViaXQgb2Yg4oKqMSwzMjkuMDQgdG8gQU1BWkUgU0hPUCB3YXMgdGFrZW4gZnJv\nbSB5b3VyIGFjY291bnQgZW5kaW5nIDY4NzQgb24gMjAyNi0xMC0yNi4=\n",
+  "expected": {
+   "type": "standing_order",
+   "direction": "out",
+   "amount": 1329.04,
+   "currency": "ILS",
+   "merchant": "AMAZE SHOP",
+   "card_last4": null,
+   "account_last4": "6874",
+   "date": "2026-10-26",
+   "issuer": "BlueBay Bank"
+  }
+ },
+ {
+  "id": "n26",
+  "template": "en-refund",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: Cedar Card <no-reply@cedar-card.example>\nTo: noa.bareket@example.net\nSubject: Refund received\nDate: Fri, 14 Aug 2026 15:21:00 +0000\nMessage-ID: <notif26.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nQSByZWZ1bmQgb2Yg4oKqNzYuNDAgZnJvbSBQaXhlbCBHYW1lcyB3YXMgY3JlZGl0ZWQgYmFjayB0\nbyB5b3VyIGNhcmQgZW5kaW5nIDEwNzkgb24gMjAyNi0wOC0xNC4=\n",
+  "expected": {
+   "type": "card_refund",
+   "direction": "in",
+   "amount": 76.4,
+   "currency": "ILS",
+   "merchant": "Pixel Games",
+   "card_last4": "1079",
+   "account_last4": null,
+   "date": "2026-08-14",
+   "issuer": "Cedar Card"
+  }
+ },
+ {
+  "id": "n27",
+  "template": "he-purchase-1",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15DXmdep15XXqCDXoteh16fXlCDXkdeb16jXmNeZ16Eg15DXqdeo15DXmQ==?=\nDate: Tue, 09 Jun 2026 12:12:00 +0000\nMessage-ID: <notif27.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16nXnNeV150g16DXldei15QsCteR15XXptei15Qg16LXoden15Qg15HXm9eo15jXmdehINeU15DX\nqdeo15DXmSDXlNee16HXqteZ15nXnSDXkS00NDIyINeR16HXmiAzMzcuNjUg4oKqINeR15HXmdeq\nINeU16LXodenINeh15XXpNeoLdep16fXkyDXkdeq15DXqNeZ15ogMDkvMDYvMjAyNi4K16rXldeT\n15QsCtek15zXkNeZLdeb16jXkw==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 337.65,
+   "currency": "ILS",
+   "merchant": "סופר-שקד",
+   "card_last4": "4422",
+   "account_last4": null,
+   "date": "2026-06-09",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n28",
+  "template": "he-purchase-2",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15HXm9eo15jXmdehIDYyMDA=?=\nDate: Wed, 28 Oct 2026 11:41:00 +0000\nMessage-ID: <notif28.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15fXmdeV15Eg15HXodeaIDIzMC40NyDXqSLXlyDXkdeb16jXmNeZ16EgKioqKjYyMDAK15HXmdeq\nINei16HXpzog15LXny3Xmdec15PXmdedINeq16TXldeXCteq15DXqNeZ15o6IDI4LjEwLjI2IDE0\nOjMy\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 230.47,
+   "currency": "ILS",
+   "merchant": "גן-ילדים תפוח",
+   "card_last4": "6200",
+   "account_last4": null,
+   "date": "2026-10-28",
+   "issuer": "כרטיס שקד"
+  }
+ },
+ {
+  "id": "n29",
+  "template": "he-purchase-3",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15fXk9ep15Qg15HXm9eo15jXmdehINep15zXmg==?=\nDate: Fri, 07 Aug 2026 19:49:00 +0000\nMessage-ID: <notif29.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16DXqNep157XlCDXqNeb15nXqdeUINep15wgMjM1LjgzINep16fXnNeZ150g15DXptecINek15DX\nqNedINek15zXldehINeRLTA3LzA4LzIwMjYg16LXnSDXlNeb16jXmNeZ16Eg16nXnteh16rXmdeZ\n150g15EtNjQ1Ny4=\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 235.83,
+   "currency": "ILS",
+   "merchant": "פארם פלוס",
+   "card_last4": "6457",
+   "account_last4": null,
+   "date": "2026-08-07",
+   "issuer": "אשראי-נט"
+  }
+ },
+ {
+  "id": "n30",
+  "template": "he-purchase-fx",
+  "lang": "he",
+  "date_in_body": false,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15HXl9eVItec?=\nDate: Wed, 15 Jul 2026 06:31:00 +0000\nMessage-ID: <notif30.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXoteh16fXlCDXkdeX15Ui15wg15HXm9eo15jXmdehINeU157Xodeq15nXmded\nINeRLTUyOTgg15HXodeaIDY2Ljk5IFVTRCAo15stMjQxLjE4IOKCqikg15HXkdeZ16og15TXoteh\n16cgTk9SVEhXSU5EIFNUT1JF\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 66.99,
+   "currency": "USD",
+   "merchant": "NORTHWIND STORE",
+   "card_last4": "5298",
+   "account_last4": null,
+   "date": "2026-07-15",
+   "issuer": "אשראי-נט",
+   "charged_in": "USD"
+  }
+ },
+ {
+  "id": "n31",
+  "template": "he-refund",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15bXmdeb15XXmSDXnNeb16jXmNeZ16Eg15TXkNep16jXkNeZ?=\nDate: Sun, 02 Aug 2026 13:52:00 +0000\nMessage-ID: <notif31.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15bXmdeb15XXmSDXkdeh15ogMTgwLjU5IOKCqiDXoNeo16nXnSDXnNeb16jXmNeZ16Eg15TXnteh\n16rXmdeZ150g15EtNTM2MiDXnteR15nXqiDXlNei16HXpyDXl9eg15XXqiDXlNeh16TXqNeZ150g\n16nXnCDXlNeb16jXntecINeR16rXkNeo15nXmiAwMi8wOC8yMDI2Lg==\n",
+  "expected": {
+   "type": "card_refund",
+   "direction": "in",
+   "amount": 180.59,
+   "currency": "ILS",
+   "merchant": "חנות הספרים של הכרמל",
+   "card_last4": "5362",
+   "account_last4": null,
+   "date": "2026-08-02",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n32",
+  "template": "he-declined",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15zXkCDXkNeV16nXqNeU?=\nDate: Sat, 20 Jun 2026 11:48:00 +0000\nMessage-ID: <notif32.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16LXoden15Qg15HXodeaIDcsNzc5LjUzIOKCqiDXkdeR15nXqiDXlNei16HXpyDXodeV16TXqC3X\nqden15Mg15zXkCDXkNeV16nXqNeUINeR15vXqNeY15nXoSDXlNee16HXqteZ15nXnSDXkS02Mzk4\nLiDXnNeR15nXqNeV16gg16TXoNeVINec15HXoNenLiAyMC8wNi8yMDI2\n",
+  "expected": {
+   "type": "card_declined",
+   "direction": null,
+   "amount": 7779.53,
+   "currency": "ILS",
+   "merchant": "סופר-שקד",
+   "card_last4": "6398",
+   "account_last4": null,
+   "date": "2026-06-20",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n33",
+  "template": "he-cash",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU16gt16DXkdeV?= <service@har-nevo-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?157XqdeZ15vXqiDXnteW15XXntef?=\nDate: Sat, 14 Feb 2026 13:47:00 +0000\nMessage-ID: <notif33.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXntep15nXm9eqINee15bXldee158g157Xm9eh16TXldee15gg15HXodeaIDEy\nMS4wOSDigqog157Xl9ep15HXldefICoqKio5ODY0INeR16rXkNeo15nXmiAxNC8wMi8yMDI2Lg==\n\n",
+  "expected": {
+   "type": "cash_withdrawal",
+   "direction": "out",
+   "amount": 121.09,
+   "currency": "ILS",
+   "merchant": null,
+   "card_last4": null,
+   "account_last4": "9864",
+   "date": "2026-02-14",
+   "issuer": "בנק הר-נבו"
+  }
+ },
+ {
+  "id": "n34",
+  "template": "he-standing",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeZ150t16rXmdeb15XXnw==?= <noreply@yam-tichon-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15TXldeo15DXqiDXp9eR16I=?=\nDate: Sun, 09 Aug 2026 15:06:00 +0000\nMessage-ID: <notif34.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16Ig15fXmdeV15Eg15TXldeo15DXqiDXp9eR16Ig15HXodeaIDQzNy40NyDigqog157X\nl9ep15HXldefICoqKio4MDYxINec15jXldeR16og157Xm9eV158g15vXldep16gg15LXkdei15Qg\n15HXqteQ16jXmdeaIDA5LzA4LzIwMjYu\n",
+  "expected": {
+   "type": "standing_order",
+   "direction": "out",
+   "amount": 437.47,
+   "currency": "ILS",
+   "merchant": "מכון כושר גבעה",
+   "card_last4": null,
+   "account_last4": "8061",
+   "date": "2026-08-09",
+   "issuer": "בנק ים-תיכון"
+  }
+ },
+ {
+  "id": "n35",
+  "template": "he-transfer-in",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU16gt16DXkdeV?= <service@har-nevo-bank.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15TXqten15HXnNeUINeU16LXkdeo15Qg15zXl9ep15HXldeg15o=?=\nDate: Wed, 14 Oct 2026 16:51:00 +0000\nMessage-ID: <notif35.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15TXqten15HXnNeUINeU16LXkdeo15Qg16DXm9eg16HXqiDXkdeh15ogMzQ0LjE5IOKCqiDXnNeX\n16nXkdeV158gKioqKjI4NDMg157XkNeqINeQ15XXqNeZINep15PXlCDXkdeq15DXqNeZ15ogMTQv\nMTAvMjAyNi4=\n",
+  "expected": {
+   "type": "transfer_in",
+   "direction": "in",
+   "amount": 344.19,
+   "currency": "ILS",
+   "merchant": "אורי שדה",
+   "card_last4": null,
+   "account_last4": "2843",
+   "date": "2026-10-14",
+   "issuer": "בנק הר-נבו"
+  }
+ },
+ {
+  "id": "n36",
+  "template": "he-transfer-out",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU15PXqNeV150=?= <alerts@bank-hadarom.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15HXldem16LXlCDXlNei15HXqNeUINeR16DXp9eQ15nXqg==?=\nDate: Thu, 24 Sep 2026 07:35:00 +0000\nMessage-ID: <notif36.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXlNei15HXqNeUINeR16DXp9eQ15nXqiDXkdeh15ogMTM0LjY3IOKCqiDXnteX\n16nXkdeV158gKioqKjIwNjEg15DXnCDXnteZ15vXnCDXkNeR16jXlNedINeR16rXkNeo15nXmiAy\nNC8wOS8yMDI2Lg==\n",
+  "expected": {
+   "type": "transfer_out",
+   "direction": "out",
+   "amount": 134.67,
+   "currency": "ILS",
+   "merchant": "מיכל אברהם",
+   "card_last4": null,
+   "account_last4": "2061",
+   "date": "2026-09-24",
+   "issuer": "בנק הדרום"
+  }
+ },
+ {
+  "id": "n37",
+  "template": "en-purchase",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: Cedar Card <no-reply@cedar-card.example>\nTo: noa.bareket@example.net\nSubject: Card purchase alert\nDate: Tue, 17 Feb 2026 10:46:00 +0000\nMessage-ID: <notif37.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nSGVsbG8gTm9hLApBIHB1cmNoYXNlIG9mIOKCqjYyNy4xNSB3YXMgbWFkZSBvbiB5b3VyIGNhcmQg\nZW5kaW5nIDk3OTIgYXQgUGl4ZWwgR2FtZXMgb24gMjAyNi0wMi0xNy4KQ2VkYXIgQ2FyZA==\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 627.15,
+   "currency": "ILS",
+   "merchant": "Pixel Games",
+   "card_last4": "9792",
+   "account_last4": null,
+   "date": "2026-02-17",
+   "issuer": "Cedar Card"
+  }
+ },
+ {
+  "id": "n38",
+  "template": "en-debit",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: BlueBay Bank <alerts@bluebay-bank.example>\nTo: noa.bareket@example.net\nSubject: Direct debit processed\nDate: Sat, 05 Dec 2026 15:11:00 +0000\nMessage-ID: <notif38.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nQSBkaXJlY3QgZGViaXQgb2Yg4oKqNjA4LjkyIHRvIEFNQVpFIFNIT1Agd2FzIHRha2VuIGZyb20g\neW91ciBhY2NvdW50IGVuZGluZyA5MjExIG9uIDIwMjYtMTItMDUu\n",
+  "expected": {
+   "type": "standing_order",
+   "direction": "out",
+   "amount": 608.92,
+   "currency": "ILS",
+   "merchant": "AMAZE SHOP",
+   "card_last4": null,
+   "account_last4": "9211",
+   "date": "2026-12-05",
+   "issuer": "BlueBay Bank"
+  }
+ },
+ {
+  "id": "n39",
+  "template": "en-refund",
+  "lang": "en",
+  "date_in_body": true,
+  "raw": "From: Cedar Card <no-reply@cedar-card.example>\nTo: noa.bareket@example.net\nSubject: Refund received\nDate: Mon, 16 Mar 2026 11:31:00 +0000\nMessage-ID: <notif39.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\nQSByZWZ1bmQgb2Yg4oKqNCw3NTYuNTMgZnJvbSBDZWRhciBDaW5lbWEgd2FzIGNyZWRpdGVkIGJh\nY2sgdG8geW91ciBjYXJkIGVuZGluZyAyMTU5IG9uIDIwMjYtMDMtMTYu\n",
+  "expected": {
+   "type": "card_refund",
+   "direction": "in",
+   "amount": 4756.53,
+   "currency": "ILS",
+   "merchant": "Cedar Cinema",
+   "card_last4": "2159",
+   "account_last4": null,
+   "date": "2026-03-16",
+   "issuer": "Cedar Card"
+  }
+ },
+ {
+  "id": "n40",
+  "template": "he-purchase-1",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15DXmdep15XXqCDXoteh16fXlCDXkdeb16jXmNeZ16Eg15DXqdeo15DXmQ==?=\nDate: Wed, 04 Nov 2026 07:00:00 +0000\nMessage-ID: <notif40.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16nXnNeV150g16DXldei15QsCteR15XXptei15Qg16LXoden15Qg15HXm9eo15jXmdehINeU15DX\nqdeo15DXmSDXlNee16HXqteZ15nXnSDXkS01OTk4INeR16HXmiAxMDQuNTIg4oKqINeR15HXmdeq\nINeU16LXodenINee15DXpNeZ15nXqiDXlNep15fXqCDXkdeq15DXqNeZ15ogMDQvMTEvMjAyNi4K\n16rXldeT15QsCteb16jXmNeZ16Eg16nXp9eT\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 104.52,
+   "currency": "ILS",
+   "merchant": "מאפיית השחר",
+   "card_last4": "5998",
+   "account_last4": null,
+   "date": "2026-11-04",
+   "issuer": "כרטיס שקד"
+  }
+ },
+ {
+  "id": "n41",
+  "template": "he-purchase-2",
+  "lang": "he",
+  "date_in_body": false,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15HXm9eo15jXmdehIDQwMzg=?=\nDate: Thu, 12 Nov 2026 07:50:00 +0000\nMessage-ID: <notif41.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15fXmdeV15Eg15HXodeaIDI2OC4wMyDXqSLXlyDXkdeb16jXmNeZ16EgKioqKjQwMzgK15HXmdeq\nINei16HXpzog15fXqdee15wg15DXldeoLdeT16jXldeo\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 268.03,
+   "currency": "ILS",
+   "merchant": "חשמל אור-דרור",
+   "card_last4": "4038",
+   "account_last4": null,
+   "date": "2026-11-12",
+   "issuer": "כרטיס שקד"
+  }
+ },
+ {
+  "id": "n42",
+  "template": "he-purchase-3",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15fXk9ep15Qg15HXm9eo15jXmdehINep15zXmg==?=\nDate: Mon, 07 Dec 2026 14:10:00 +0000\nMessage-ID: <notif42.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16DXqNep157XlCDXqNeb15nXqdeUINep15wgMjI0Ljc3INep16fXnNeZ150g15DXptecINeT15zX\npy3Xk9eo15XXnSDXkS0wNy8xMi8yMDI2INei150g15TXm9eo15jXmdehINep157Xodeq15nXmded\nINeRLTUyMDUu\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 224.77,
+   "currency": "ILS",
+   "merchant": "דלק-דרום",
+   "card_last4": "5205",
+   "account_last4": null,
+   "date": "2026-12-07",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n43",
+  "template": "he-purchase-fx",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15DXqdeo15DXmS3XoNeY?= <alerts@ashrai-net.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15HXl9eVItec?=\nDate: Fri, 07 Aug 2026 08:50:00 +0000\nMessage-ID: <notif43.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXoteh16fXlCDXkdeX15Ui15wg15HXm9eo15jXmdehINeU157Xodeq15nXmded\nINeRLTE0MzIg15HXodeaIDI5LjEyIFVTRCAo15stMTA0LjgzIOKCqikg15HXkdeZ16og15TXoteh\n16cgUklWRVJTSURFIFBBUktJTkcg15HXqteQ16jXmdeaIDA3LzA4LzIwMjYu\n",
+  "expected": {
+   "type": "card_purchase",
+   "direction": "out",
+   "amount": 29.12,
+   "currency": "USD",
+   "merchant": "RIVERSIDE PARKING",
+   "card_last4": "1432",
+   "account_last4": null,
+   "date": "2026-08-07",
+   "issuer": "אשראי-נט",
+   "charged_in": "USD"
+  }
+ },
+ {
+  "id": "n44",
+  "template": "he-refund",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?16TXnNeQ15kt15vXqNeT?= <noreply@pele-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15bXmdeb15XXmSDXnNeb16jXmNeZ16Eg15TXkNep16jXkNeZ?=\nDate: Tue, 26 May 2026 14:54:00 +0000\nMessage-ID: <notif44.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15bXmdeb15XXmSDXkdeh15ogNTcwLjAwIOKCqiDXoNeo16nXnSDXnNeb16jXmNeZ16Eg15TXnteh\n16rXmdeZ150g15EtNTQ5NiDXnteR15nXqiDXlNei16HXpyDXnteb15XXnyDXm9eV16nXqCDXkteR\n16LXlCDXkdeq15DXqNeZ15ogMjYvMDUvMjAyNi4=\n",
+  "expected": {
+   "type": "card_refund",
+   "direction": "in",
+   "amount": 570,
+   "currency": "ILS",
+   "merchant": "מכון כושר גבעה",
+   "card_last4": "5496",
+   "account_last4": null,
+   "date": "2026-05-26",
+   "issuer": "פלאי-כרד"
+  }
+ },
+ {
+  "id": "n45",
+  "template": "he-declined",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15vXqNeY15nXoSDXqden15M=?= <notify@keshed-card.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?16LXoden15Qg15zXkCDXkNeV16nXqNeU?=\nDate: Tue, 13 Jan 2026 14:03:00 +0000\nMessage-ID: <notif45.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n16LXoden15Qg15HXodeaIDM1NC4yNiDigqog15HXkdeZ16og15TXoteh16cg16HXldek16gt16nX\np9eTINec15Ag15DXldep16jXlCDXkdeb16jXmNeZ16Eg15TXnteh16rXmdeZ150g15EtOTEwOC4g\n15zXkdeZ16jXldeoINek16DXlSDXnNeR16DXpy4gMTMvMDEvMjAyNg==\n",
+  "expected": {
+   "type": "card_declined",
+   "direction": null,
+   "amount": 354.26,
+   "currency": "ILS",
+   "merchant": "סופר-שקד",
+   "card_last4": "9108",
+   "account_last4": null,
+   "date": "2026-01-13",
+   "issuer": "כרטיס שקד"
+  }
+ },
+ {
+  "id": "n46",
+  "template": "he-cash",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU15PXqNeV150=?= <alerts@bank-hadarom.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?157XqdeZ15vXqiDXnteW15XXntef?=\nDate: Wed, 05 Aug 2026 11:46:00 +0000\nMessage-ID: <notif46.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16LXlCDXntep15nXm9eqINee15bXldee158g157Xm9eh16TXldee15gg15HXodeaIDUs\nNDc3LjAwIOKCqiDXnteX16nXkdeV158gKioqKjUwMDcg15HXqteQ16jXmdeaIDA1LzA4LzIwMjYu\n\n",
+  "expected": {
+   "type": "cash_withdrawal",
+   "direction": "out",
+   "amount": 5477,
+   "currency": "ILS",
+   "merchant": null,
+   "card_last4": null,
+   "account_last4": "5007",
+   "date": "2026-08-05",
+   "issuer": "בנק הדרום"
+  }
+ },
+ {
+  "id": "n47",
+  "template": "he-standing",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU15PXqNeV150=?= <alerts@bank-hadarom.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15fXmdeV15Eg15TXldeo15DXqiDXp9eR16I=?=\nDate: Wed, 26 Aug 2026 07:38:00 +0000\nMessage-ID: <notif47.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15HXldem16Ig15fXmdeV15Eg15TXldeo15DXqiDXp9eR16Ig15HXodeaIDYxMC42NyDigqog157X\nl9ep15HXldefICoqKiozNjU5INec15jXldeR16og15LXny3Xmdec15PXmdedINeq16TXldeXINeR\n16rXkNeo15nXmiAyNi8wOC8yMDI2Lg==\n",
+  "expected": {
+   "type": "standing_order",
+   "direction": "out",
+   "amount": 610.67,
+   "currency": "ILS",
+   "merchant": "גן-ילדים תפוח",
+   "card_last4": null,
+   "account_last4": "3659",
+   "date": "2026-08-26",
+   "issuer": "בנק הדרום"
+  }
+ },
+ {
+  "id": "n48",
+  "template": "he-transfer-in",
+  "lang": "he",
+  "date_in_body": true,
+  "raw": "From: =?UTF-8?B?15HXoNenINeU15PXqNeV150=?= <alerts@bank-hadarom.example>\nTo: noa.bareket@example.net\nSubject: =?UTF-8?B?15TXqten15HXnNeUINeU16LXkdeo15Qg15zXl9ep15HXldeg15o=?=\nDate: Sun, 02 Aug 2026 10:59:00 +0000\nMessage-ID: <notif48.2026@synthetic.example>\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n15TXqten15HXnNeUINeU16LXkdeo15Qg16DXm9eg16HXqiDXkdeh15ogNDkyLjIxIOKCqiDXnNeX\n16nXkdeV158gKioqKjQ5NDMg157XkNeqINeQ15XXqNeZINep15PXlCDXkdeq15DXqNeZ15ogMDIv\nMDgvMjAyNi4=\n",
+  "expected": {
+   "type": "transfer_in",
+   "direction": "in",
+   "amount": 492.21,
+   "currency": "ILS",
+   "merchant": "אורי שדה",
+   "card_last4": null,
+   "account_last4": "4943",
+   "date": "2026-08-02",
+   "issuer": "בנק הדרום"
+  }
+ }
+]
