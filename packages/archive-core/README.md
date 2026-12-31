@@ -16,11 +16,11 @@ npm run eval      # generates the synthetic dataset and runs the 200 questions (
 
 The package lives in a sub-folder of the repository `chgold/webmcp-client` (`packages/archive-core`).
 
-* npm cannot install a sub-folder directly from a git URL (`github:chgold/webmcp-client#<commit>` installs the repository root, which is the desktop client, not this package).
+* **npm cannot install a sub-folder from a git URL.** Checked: `npm install github:chgold/webmcp-client#<commit>` installs the repository ROOT (the desktop client, 127 packages), not this package.
 * Use one of:
-  1. **Vendored copy at a commit (recommended until we publish):** `git clone --filter=blob:none --no-checkout https://github.com/chgold/webmcp-client && cd webmcp-client && git sparse-checkout set packages/archive-core && git checkout <commit>`, then `npm install ./packages/archive-core` (or copy the folder). A `git subtree` / `git archive <commit> packages/archive-core | tar -x` works the same.
-  2. **Private registry:** we publish `@goldnat/archive-core@x.y.z` to a private npm registry on request. The package is already shaped for it (`files`, `exports`, `types`).
-  3. **Tarball:** `npm pack` inside the folder gives `goldnat-archive-core-<version>.tgz` that can be installed or committed.
+  1. **pnpm (checked, works):** `pnpm add "github:chgold/webmcp-client#<commit>&path:/packages/archive-core"`. The commit pins the version.
+  2. **Sparse checkout at a commit (checked, works with any package manager):** `git clone --filter=blob:none --no-checkout https://github.com/chgold/webmcp-client && cd webmcp-client && git sparse-checkout set packages/archive-core && git checkout <commit>`, then `npm install ./packages/archive-core` (installs as a link) or copy the folder into your repository. `git archive <commit> packages/archive-core | tar -x` gives a clean copy.
+  3. **Private npm registry:** we publish `@goldnat/archive-core@x.y.z` there on request (the package is shaped for it: `files`, `exports`, `types`; remove `"private": true` at publish time). `npm pack` produces the tarball.
 
 ## What goes in, what comes out
 
